@@ -28,7 +28,8 @@ $FrameworkFiles = @(
     'AGENT_LERNSEITEN.md',
     'pages\_vorlage.html',
     'pages\_mindmap.html',
-    'pages\_dokumente.html'
+    'pages\_dokumente.html',
+    'pages\_plot-vergleich.html'
 )
 
 Write-Host ""

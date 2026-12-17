@@ -386,3 +386,64 @@ Prüfe jede neu erstellte HTML-Seite **vor der Fertigstellung** anhand dieser Ch
 Diesen Text kannst du direkt kopieren, wenn du dir vom Agenten ein neues Thema erstellen lässt:
 
 > „Erstelle mir eine neue Lernseite zum Thema **[THEMA]** unter `pages/[dateiname].html`. Halte dich dabei strikt an [AGENT_LERNSEITEN.md](AGENT_LERNSEITEN.md) und nutze [pages/_vorlage.html](pages/_vorlage.html) als Basis. Inhaltsangabe als Sidebox links (keine Leiste oben, der Inhalt bleibt mittig), einfache Sprache mit viel Erklärung drum herum, viele beschreibende SVG-Grafiken mit interaktiven Schiebereglern, funktionierender Light/Dark-Mode + Zustandsspeicherung, und prüfe am Ende, dass sich keine Texte überlappen oder aus Boxen herausragen.“
+
+---
+
+## 9. Plot-Vergleich & Experiment-Ergebnisse für StudyHub vorbereiten
+
+StudyHub enthält mit [pages/_plot-vergleich.html](pages/_plot-vergleich.html) ein eingebautes Vergleichs-Werkzeug (über **+ Tab** → *Plot-Vergleich* erreichbar). Wenn du als KI-Agent Trainingsläufe, Experimente oder Simulationen auswertest und der Nutzer die Ergebnisse in StudyHub vergleichen möchte, erzeuge die Ausgabedateien genau in der folgenden Struktur, damit der Nutzer den Ordner direkt über **📂 Ordner laden** einlesen kann:
+
+### 1. Empfohlene Ordnerstruktur
+
+Lege pro Experiment/Run einen eigenen Unterordner an und gib Plots, die nebeneinander verglichen werden sollen, in jedem Run **exakt denselben Dateinamen**:
+
+```text
+outputs/
+├── metrics.csv                     (optional: zentrale Metrik-Tabelle aller Runs)
+├── compare/                        (optional: übergreifende Vergleichs-Plots)
+│   └── 01_overview_compare.png
+├── B0E0/
+│   └── R1/
+│       ├── metrics.json            (optional: Run-spezifische Metriken)
+│       └── plots/                  (Unterordner wie plots/, figs/, figures/, images/ werden automatisch ignoriert)
+│           ├── 01_loss_curves.png
+│           └── 02_roc_confusion.png
+└── B2E0/
+    └── R1/
+        └── plots/
+            ├── 01_loss_curves.png
+            └── 02_roc_confusion.png
+```
+
+- **Flachere Varianten** funktionieren genauso (z. B. `Variante_A/loss.png`, `Variante_B/loss.png` → Runs `Variante_A` und `Variante_B`).
+- **Unterstützte Bildformate:** `.png`, `.jpg`, `.jpeg`, `.webp`, `.svg`, `.gif`.
+- **Tipp für Dark Mode:** Speichere Plots idealerweise mit weißem oder hellem Hintergrund (nicht volltransparent mit schwarzer Schrift), oder nutze im Plot-Vergleich die weiße Bild-Hinterlegung, die StudyHub automatisch unter jedes Plot-Bild legt.
+
+### 2. Unterstützte Metrik-Formate (für die sortierbare Vergleichstabelle)
+
+Der Plot-Vergleich erkennt beim Ordner-Import (oder über **📊 Metriken laden**) automatisch folgende Formate:
+
+1. **Zentrale `metrics.csv`** (Komma oder Semikolon getrennt):
+   - Die Spalte `run` (alternativ `key`, `name`, `experiment`, `id` oder die erste Spalte) muss exakt zum Run-Namen passen (z. B. `B0E0/R1` oder `Variante_A`).
+   - Eine optionale Spalte `desc` (`description`, `beschreibung`) wird als Kurzbeschreibung im Run-Header und in der Tabelle angezeigt.
+   - Alle weiteren Spalten werden automatisch als sortierbare Metrik-Spalten übernommen.
+
+   ```csv
+   run,desc,auc,f1,mae
+   B0E0/R1,Baseline 2 Ch.,0.866,0.785,6.05
+   B2E0/R1,Stride 30s,0.868,0.614,5.48
+   ```
+
+2. **Zentrale `data.json` oder `metrics.json`** im Root-Ordner:
+   - Entweder im Format `{ "runs": [ { "key": "B0E0/R1", "desc": "...", "metrics": { "auc": "0.866" } } ] }`,
+   - als Array `[{ "run": "B0E0/R1", "desc": "...", "auc": 0.866 }]`,
+   - oder als Map `{ "B0E0/R1": { "desc": "...", "metrics": { "auc": 0.866 } } }`.
+
+3. **Run-lokale `metrics.json`** im jeweiligen Run-Ordner (z. B. `outputs/B0E0/R1/metrics.json`):
+   ```json
+   {
+     "desc": "Baseline 2 Ch.",
+     "metrics": { "auc": 0.866, "f1": 0.785, "mae": 6.05 }
+   }
+   ```
+   *(Flache Key-Value-Objekte ohne `metrics`-Wrapper werden ebenfalls erkannt.)*

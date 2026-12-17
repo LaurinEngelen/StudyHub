@@ -1,0 +1,2432 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Plot-Vergleich</title>
+  <style>
+    :root {
+      --bg: #eaeae6;
+      --surface: #f4f4f1;
+      --surface-muted: #e2e2dd;
+      --text: #1a1c1e;
+      --text-secondary: #545960;
+      --text-muted: #6e747c;
+      --border: #d3d4ce;
+      --border-strong: #b6b8b0;
+      --accent: #1b6b7a;
+      --accent-hover: #155663;
+      --accent-soft: rgba(27, 107, 122, 0.12);
+      --chip-checked: rgba(27, 107, 122, 0.14);
+      --ok: #166534;
+      --danger: #b42318;
+      --danger-soft: rgba(180, 35, 24, 0.12);
+      --row-hover: rgba(27, 107, 122, 0.08);
+      --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.06);
+      --shadow-md: 0 12px 28px rgba(0, 0, 0, 0.16);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --radius: 10px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #141517;
+      --surface: #1f2226;
+      --surface-muted: #26292e;
+      --text: #eceef0;
+      --text-secondary: #a8afb8;
+      --text-muted: #8b939d;
+      --border: #2e3238;
+      --border-strong: #434952;
+      --accent: #5eb8c9;
+      --accent-hover: #7ac7d6;
+      --accent-soft: rgba(94, 184, 201, 0.15);
+      --chip-checked: rgba(94, 184, 201, 0.18);
+      --ok: #4ade80;
+      --danger: #f07167;
+      --danger-soft: rgba(240, 113, 103, 0.15);
+      --row-hover: rgba(94, 184, 201, 0.1);
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 14px 32px rgba(0, 0, 0, 0.52);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+      background-color: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    /* Top Bar */
+    .pv-header {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px;
+      background-color: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .pv-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pv-title-group h1 {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 700;
+    }
+
+    .pv-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background-color: var(--surface-muted);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .pv-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pv-col-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin: 0 4px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background-color: var(--surface);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .btn:hover {
+      background-color: var(--surface-muted);
+      border-color: var(--accent);
+    }
+
+    .btn-primary {
+      border-color: var(--accent);
+      background-color: var(--accent);
+      color: #ffffff;
+    }
+
+    [data-theme="dark"] .btn-primary {
+      color: #0e1416;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-danger {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .btn-danger:hover {
+      background-color: var(--danger-soft);
+    }
+
+    .select {
+      height: 30px;
+      padding: 0 8px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background-color: var(--bg);
+      color: var(--text);
+      font-size: 12.5px;
+    }
+
+    /* Controls Strip */
+    .pv-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding: 12px 16px;
+      background-color: var(--surface-muted);
+      border-bottom: 1px solid var(--border);
+    }
+
+    @media (max-width: 900px) {
+      .pv-controls {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .control-box {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      min-width: 0;
+    }
+
+    .control-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .control-head h2 {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .mini-btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .mini-btn {
+      height: 24px;
+      padding: 0 8px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      background-color: var(--bg);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 500;
+    }
+
+    .mini-btn:hover {
+      border-color: var(--accent);
+      background-color: var(--accent-soft);
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-height: 165px;
+      overflow-y: auto;
+    }
+
+    .chips-empty {
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 4px 0;
+    }
+
+    label.chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background-color: var(--bg);
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    label.chip.is-checked {
+      border-color: var(--accent);
+      background-color: var(--chip-checked);
+    }
+
+    .exp-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background-color: var(--bg);
+      font-size: 12px;
+      user-select: none;
+    }
+
+    .exp-chip.is-checked {
+      border-color: var(--accent);
+      background-color: var(--chip-checked);
+    }
+
+    .exp-chip label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .run-dd-btn {
+      padding: 2px 6px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      background-color: var(--surface);
+      color: var(--text);
+      font-size: 11px;
+    }
+
+    .run-dd-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .chip-del-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+
+    .chip-del-btn:hover {
+      background-color: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    /* Floating Run Dropdown Menu */
+    .run-menu {
+      position: fixed;
+      z-index: 60;
+      min-width: 210px;
+      max-width: 300px;
+      padding: 6px;
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      background-color: var(--surface);
+      box-shadow: var(--shadow-md);
+      font-size: 12px;
+    }
+
+    .rm-actions {
+      display: flex;
+      gap: 5px;
+      padding-bottom: 6px;
+      margin-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .rm-actions button {
+      flex: 1;
+      padding: 3px 6px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      background-color: var(--bg);
+      font-size: 11px;
+    }
+
+    .rm-actions button:hover {
+      border-color: var(--accent);
+    }
+
+    .rm-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 3px 5px;
+      border-radius: 4px;
+    }
+
+    .rm-row:hover {
+      background-color: var(--row-hover);
+    }
+
+    .rm-row label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .rm-desc {
+      color: var(--text-muted);
+      font-size: 11px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Main Content */
+    .pv-main {
+      padding: 16px 18px 42px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .pv-empty {
+      max-width: 680px;
+      margin: 24px auto;
+      padding: 28px 24px;
+      border: 2px dashed var(--border-strong);
+      border-radius: 12px;
+      background-color: var(--surface);
+      text-align: center;
+    }
+
+    .pv-empty.is-dragover {
+      border-color: var(--accent);
+      background-color: var(--accent-soft);
+    }
+
+    .pv-empty-icon {
+      font-size: 34px;
+      margin-bottom: 8px;
+    }
+
+    .pv-empty h2 {
+      margin: 0 0 6px;
+      font-size: 17px;
+    }
+
+    .pv-empty p {
+      margin: 0 0 14px;
+      color: var(--text-secondary);
+      font-size: 13.5px;
+    }
+
+    .pv-empty-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .pv-format-hint {
+      text-align: left;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background-color: var(--bg);
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .pv-format-hint code {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background-color: var(--surface-muted);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text);
+    }
+
+    .section {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      min-width: 0;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .section h3 {
+      margin: 0;
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--ok);
+      word-break: break-word;
+    }
+
+    .section-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Metrics Table */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th,
+    td {
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    th:first-child,
+    td:first-child,
+    th.is-text-col,
+    td.is-text-col {
+      text-align: left;
+    }
+
+    th {
+      background-color: var(--surface-muted);
+      color: var(--accent);
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    th:hover {
+      background-color: var(--border);
+    }
+
+    tr:hover td {
+      background-color: var(--row-hover);
+    }
+
+    tr.is-search-hit td {
+      background-color: rgba(250, 204, 21, 0.2);
+    }
+
+    tr.is-search-current td {
+      background-color: rgba(234, 88, 12, 0.24);
+    }
+
+    /* Plot Grid */
+    .grid {
+      display: grid;
+      gap: 12px;
+    }
+
+    .card {
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .card.is-search-hit {
+      box-shadow: 0 0 0 2.5px #facc15;
+    }
+
+    .card.is-search-current {
+      box-shadow: 0 0 0 3.5px #ea580c;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .card-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .card img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background-color: #ffffff;
+      cursor: zoom-in;
+    }
+
+    .card-missing {
+      padding: 28px 12px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      border: 1px dashed var(--border);
+      border-radius: 5px;
+    }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 18px;
+      background-color: rgba(12, 14, 18, 0.9);
+    }
+
+    .lb-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: min(1100px, 100%);
+      color: #f3f4f6;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+
+    .lb-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .lb-btn {
+      padding: 5px 11px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 6px;
+      background-color: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .lb-btn:hover:not(:disabled) {
+      background-color: rgba(255, 255, 255, 0.24);
+    }
+
+    .lb-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .lb-img {
+      max-width: 95vw;
+      max-height: calc(100vh - 90px);
+      background-color: #ffffff;
+      border-radius: 6px;
+      box-shadow: var(--shadow-md);
+    }
+
+    /* Dialogs */
+    dialog.pv-dialog {
+      width: min(500px, calc(100vw - 24px));
+      max-height: calc(100vh - 32px);
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background-color: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+
+    dialog.pv-dialog::backdrop {
+      background-color: rgba(0, 0, 0, 0.48);
+    }
+
+    .dialog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      background-color: var(--surface-muted);
+    }
+
+    .dialog-head h2 {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 700;
+    }
+
+    .dialog-close {
+      width: 28px;
+      height: 28px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 16px;
+    }
+
+    .dialog-close:hover {
+      background-color: var(--border);
+      color: var(--text);
+    }
+
+    .dialog-body {
+      padding: 16px;
+      overflow-y: auto;
+      max-height: calc(100vh - 160px);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .dialog-foot {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      background-color: var(--surface-muted);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .input,
+    .textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background-color: var(--bg);
+      color: var(--text);
+      font-size: 13.5px;
+    }
+
+    .input:focus,
+    .textarea:focus {
+      border-color: var(--accent);
+      outline: none;
+    }
+
+    .pv-toast {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 95;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-md);
+      font-size: 13px;
+    }
+
+    .pv-toast.is-error {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    @media (max-width: 600px) {
+      .pv-main {
+        padding: 12px;
+      }
+      .pv-header {
+        padding: 10px 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="pv-header">
+    <div class="pv-title-group">
+      <h1>Plot-Vergleich</h1>
+      <span id="summaryBadge" class="pv-badge">0 Runs · 0 Plots</span>
+    </div>
+
+    <div class="pv-toolbar">
+      <button id="loadFolderBtn" class="btn btn-primary" type="button">📂 Ordner laden</button>
+      <input id="folderInput" type="file" webkitdirectory directory multiple hidden>
+
+      <button id="loadMetricsBtn" class="btn" type="button" title="metrics.csv oder data.json / metrics.json laden">📊 Metriken laden</button>
+      <input id="metricsInput" type="file" accept=".csv,.json" hidden>
+
+      <button id="addRunBtn" class="btn" type="button">+ Run</button>
+
+      <label class="pv-col-label" for="colModeSelect">
+        Spalten:
+        <select id="colModeSelect" class="select">
+          <option value="auto">Auto</option>
+          <option value="2">2 nebeneinander</option>
+          <option value="3" selected>3 nebeneinander</option>
+          <option value="4">4 nebeneinander</option>
+          <option value="all">Alle nebeneinander</option>
+        </select>
+      </label>
+
+      <button id="exportJsonBtn" class="btn" type="button" title="Vergleichsdaten als JSON speichern">💾 Export</button>
+      <button id="clearAllBtn" class="btn btn-danger" type="button" title="Alle geladenen Plots und Metriken löschen">🗑️ Leeren</button>
+    </div>
+  </header>
+
+  <section id="controlsBar" class="pv-controls">
+    <div class="control-box">
+      <div class="control-head">
+        <h2>1. Experimente / Runs</h2>
+        <div class="mini-btn-row">
+          <button id="runsAllBtn" class="mini-btn" type="button">Alle</button>
+          <button id="runsNoneBtn" class="mini-btn" type="button">Keine</button>
+        </div>
+      </div>
+      <div id="runChips" class="chips"></div>
+    </div>
+
+    <div class="control-box">
+      <div class="control-head">
+        <h2>2. Tabellen &amp; Plots</h2>
+        <div class="mini-btn-row">
+          <button id="plotsAllBtn" class="mini-btn" type="button">Alle</button>
+          <button id="plotsNoneBtn" class="mini-btn" type="button">Keine</button>
+        </div>
+      </div>
+      <div id="plotChips" class="chips"></div>
+    </div>
+  </section>
+
+  <main id="contentArea" class="pv-main"></main>
+
+  <div id="runMenu" class="run-menu" hidden></div>
+
+  <div id="lightbox" class="lightbox" hidden>
+    <div class="lb-bar">
+      <span id="lbCaption"></span>
+      <div class="lb-controls">
+        <button id="lbPrevBtn" class="lb-btn" type="button" title="Vorheriger Plot (←)">←</button>
+        <button id="lbNextBtn" class="lb-btn" type="button" title="Nächster Plot (→)">→</button>
+        <button id="lbCloseBtn" class="lb-btn" type="button" title="Schließen (Esc)">×</button>
+      </div>
+    </div>
+    <img id="lbImg" class="lb-img" src="" alt="Vergrößerter Plot">
+  </div>
+
+  <!-- Add / Update Run Dialog -->
+  <dialog id="addRunDialog" class="pv-dialog" aria-labelledby="addRunDialogTitle">
+    <div class="dialog-head">
+      <h2 id="addRunDialogTitle">Run &amp; Plots hinzufügen</h2>
+      <button id="closeAddRunBtn" class="dialog-close" type="button" aria-label="Schließen">×</button>
+    </div>
+    <form id="addRunForm">
+      <div class="dialog-body">
+        <div class="field">
+          <label for="runNameInput">Run-Name (z. B. <code>B0E0/R1</code> oder <code>Variante_A</code>) *</label>
+          <input id="runNameInput" class="input" type="text" required maxlength="120" placeholder="z. B. B2E0/R1">
+        </div>
+        <div class="field">
+          <label for="runDescInput">Kurzbeschreibung (optional)</label>
+          <input id="runDescInput" class="input" type="text" maxlength="200" placeholder="z. B. 4 Kanäle, Stride 30s">
+        </div>
+        <div class="field">
+          <label for="runMetricsInput">Metriken (optional, eine pro Zeile: <code>Name=Wert</code>)</label>
+          <textarea id="runMetricsInput" class="textarea" rows="3" placeholder="AUC=0.899&#10;F1=0.648&#10;MAE=5.34"></textarea>
+        </div>
+        <div class="field">
+          <label for="runFilesInput">Plot-Bilder auswählen (.png, .jpg, .svg, .webp)</label>
+          <input id="runFilesInput" class="input" type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.svg,.gif" multiple>
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button id="cancelAddRunBtn" class="btn" type="button">Abbrechen</button>
+        <button class="btn btn-primary" type="submit">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toastEl" class="pv-toast" hidden></div>
+
+  <script>
+    /* studyhub:bridge */
+    (function (global) {
+      "use strict";
+
+      var IMAGE_RX = /\.(png|jpe?g|webp|svg|gif)$/i;
+      var PLOT_FOLDER_NOISE = { plots: true, figs: true, figures: true, images: true, charts: true, img: true };
+      var isEmbedded = global.parent && global.parent !== global;
+      var standaloneDbName = "StudyHubPlotsStandaloneDB";
+      var standaloneStoreName = "state";
+      var standaloneKey = "plots::" + (global.location.pathname || "page").toLowerCase();
+
+      var state = {
+        runs: [],
+        comparePlots: [],
+        selectedRuns: [],
+        selectedPlots: [],
+        colMode: "3"
+      };
+
+      var sortState = { key: null, dir: 1 };
+      var openMenuExp = null;
+      var hasInitialized = false;
+      var toastTimer = null;
+
+      var lightboxItems = [];
+      var lightboxIndex = -1;
+
+      var searchQuery = "";
+      var searchHitEls = [];
+      var currentSearchIdx = -1;
+
+      var dom = {};
+
+      function cacheDom() {
+        dom.summaryBadge = document.getElementById("summaryBadge");
+        dom.loadFolderBtn = document.getElementById("loadFolderBtn");
+        dom.folderInput = document.getElementById("folderInput");
+        dom.loadMetricsBtn = document.getElementById("loadMetricsBtn");
+        dom.metricsInput = document.getElementById("metricsInput");
+        dom.addRunBtn = document.getElementById("addRunBtn");
+        dom.colModeSelect = document.getElementById("colModeSelect");
+        dom.exportJsonBtn = document.getElementById("exportJsonBtn");
+        dom.clearAllBtn = document.getElementById("clearAllBtn");
+        dom.runsAllBtn = document.getElementById("runsAllBtn");
+        dom.runsNoneBtn = document.getElementById("runsNoneBtn");
+        dom.plotsAllBtn = document.getElementById("plotsAllBtn");
+        dom.plotsNoneBtn = document.getElementById("plotsNoneBtn");
+        dom.runChips = document.getElementById("runChips");
+        dom.plotChips = document.getElementById("plotChips");
+        dom.contentArea = document.getElementById("contentArea");
+        dom.runMenu = document.getElementById("runMenu");
+
+        dom.lightbox = document.getElementById("lightbox");
+        dom.lbCaption = document.getElementById("lbCaption");
+        dom.lbImg = document.getElementById("lbImg");
+        dom.lbPrevBtn = document.getElementById("lbPrevBtn");
+        dom.lbNextBtn = document.getElementById("lbNextBtn");
+        dom.lbCloseBtn = document.getElementById("lbCloseBtn");
+
+        dom.addRunDialog = document.getElementById("addRunDialog");
+        dom.closeAddRunBtn = document.getElementById("closeAddRunBtn");
+        dom.cancelAddRunBtn = document.getElementById("cancelAddRunBtn");
+        dom.addRunForm = document.getElementById("addRunForm");
+        dom.runNameInput = document.getElementById("runNameInput");
+        dom.runDescInput = document.getElementById("runDescInput");
+        dom.runMetricsInput = document.getElementById("runMetricsInput");
+        dom.runFilesInput = document.getElementById("runFilesInput");
+        dom.toastEl = document.getElementById("toastEl");
+      }
+
+      function showToast(msg, isError) {
+        if (!dom.toastEl) return;
+        dom.toastEl.textContent = msg;
+        dom.toastEl.classList.toggle("is-error", Boolean(isError));
+        dom.toastEl.hidden = false;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          dom.toastEl.hidden = true;
+        }, 3000);
+      }
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme === "dark" ? "dark" : "light");
+      }
+
+      /* Standalone IndexedDB Persistence */
+      function openStandaloneDb() {
+        return new Promise(function (resolve, reject) {
+          if (!global.indexedDB) {
+            reject(new Error("IndexedDB unavailable"));
+            return;
+          }
+          var req = global.indexedDB.open(standaloneDbName, 1);
+          req.onupgradeneeded = function (e) {
+            var db = e.target.result;
+            if (!db.objectStoreNames.contains(standaloneStoreName)) {
+              db.createObjectStore(standaloneStoreName, { keyPath: "key" });
+            }
+          };
+          req.onsuccess = function (e) { resolve(e.target.result); };
+          req.onerror = function () { reject(req.error); };
+        });
+      }
+
+      function saveStandaloneState(payload) {
+        return openStandaloneDb().then(function (db) {
+          return new Promise(function (resolve) {
+            var tx = db.transaction(standaloneStoreName, "readwrite");
+            tx.objectStore(standaloneStoreName).put({ key: standaloneKey, state: payload });
+            tx.oncomplete = function () { resolve(true); };
+            tx.onerror = function () { resolve(false); };
+          });
+        }).catch(function () {
+          try {
+            global.localStorage.setItem(standaloneKey, JSON.stringify(payload));
+          } catch (_e) {}
+        });
+      }
+
+      function loadStandaloneState() {
+        return openStandaloneDb().then(function (db) {
+          return new Promise(function (resolve) {
+            var tx = db.transaction(standaloneStoreName, "readonly");
+            var req = tx.objectStore(standaloneStoreName).get(standaloneKey);
+            req.onsuccess = function () {
+              resolve(req.result && req.result.state ? req.result.state : {});
+            };
+            req.onerror = function () { resolve({}); };
+          });
+        }).catch(function () {
+          try {
+            var raw = global.localStorage.getItem(standaloneKey);
+            return raw ? JSON.parse(raw) : {};
+          } catch (_e) {
+            return {};
+          }
+        });
+      }
+
+      function persistState() {
+        var payload = {
+          runs: state.runs,
+          comparePlots: state.comparePlots,
+          selectedRuns: state.selectedRuns,
+          selectedPlots: state.selectedPlots,
+          colMode: state.colMode
+        };
+        if (isEmbedded) {
+          try {
+            global.parent.postMessage({ channel: "studyhub", type: "state:set", state: payload }, "*");
+          } catch (_e) {}
+        } else {
+          saveStandaloneState(payload);
+        }
+        sendSearchIndex();
+      }
+
+      function splitRunKey(key) {
+        var s = String(key || "").trim();
+        var slash = s.indexOf("/");
+        if (slash === -1) {
+          return { key: s, exp: s, runName: "" };
+        }
+        return {
+          key: s,
+          exp: s.slice(0, slash),
+          runName: s.slice(slash + 1)
+        };
+      }
+
+      function findOrCreateRun(key) {
+        var cleanKey = String(key || "").trim();
+        for (var i = 0; i < state.runs.length; i++) {
+          if (state.runs[i].key === cleanKey) {
+            return state.runs[i];
+          }
+        }
+        var parts = splitRunKey(cleanKey);
+        var run = {
+          key: parts.key,
+          exp: parts.exp,
+          runName: parts.runName,
+          desc: "",
+          metrics: {},
+          plots: {}
+        };
+        state.runs.push(run);
+        return run;
+      }
+
+      function getAllPlotTypes() {
+        var set = Object.create(null);
+        state.runs.forEach(function (r) {
+          Object.keys(r.plots || {}).forEach(function (p) { set[p] = true; });
+        });
+        return Object.keys(set).sort(function (a, b) {
+          return a.localeCompare(b, "de", { numeric: true });
+        });
+      }
+
+      function hasAnyMetrics() {
+        return state.runs.some(function (r) {
+          return r.metrics && Object.keys(r.metrics).length > 0;
+        });
+      }
+
+      function ensureSelectionsValid(autoAddKeys, autoAddPlots) {
+        var runSet = Object.create(null);
+        state.runs.forEach(function (r) { runSet[r.key] = true; });
+        state.selectedRuns = state.selectedRuns.filter(function (k) { return Boolean(runSet[k]); });
+        if (autoAddKeys) {
+          autoAddKeys.forEach(function (k) {
+            if (runSet[k] && state.selectedRuns.indexOf(k) === -1) {
+              state.selectedRuns.push(k);
+            }
+          });
+        }
+
+        var plotSet = Object.create(null);
+        getAllPlotTypes().forEach(function (p) { plotSet[p] = true; });
+        if (hasAnyMetrics()) plotSet["__table__"] = true;
+        if (state.comparePlots.length > 0) plotSet["__compare__"] = true;
+
+        state.selectedPlots = state.selectedPlots.filter(function (p) { return Boolean(plotSet[p]); });
+        if (autoAddPlots) {
+          autoAddPlots.forEach(function (p) {
+            if (plotSet[p] && state.selectedPlots.indexOf(p) === -1) {
+              state.selectedPlots.push(p);
+            }
+          });
+        }
+      }
+
+      function readFileAsDataUrl(file) {
+        return new Promise(function (resolve, reject) {
+          var reader = new FileReader();
+          reader.onload = function () { resolve(String(reader.result || "")); };
+          reader.onerror = function () { reject(new Error("Lesefehler bei " + file.name)); };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function readFileAsText(file) {
+        return new Promise(function (resolve, reject) {
+          if (typeof file.text === "function") {
+            file.text().then(resolve, reject);
+            return;
+          }
+          var reader = new FileReader();
+          reader.onload = function () { resolve(String(reader.result || "")); };
+          reader.onerror = function () { reject(new Error("Lesefehler bei " + file.name)); };
+          reader.readAsText(file);
+        });
+      }
+
+      /* CSV & JSON Metrics Parsing */
+      function parseCsvRows(text) {
+        var rows = [];
+        var curRow = [];
+        var curCell = "";
+        var inQuotes = false;
+        var src = String(text || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+        var firstLine = src.split("\n")[0] || "";
+        var delimiter = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ";" : ",";
+
+        for (var i = 0; i < src.length; i++) {
+          var ch = src[i];
+          if (inQuotes) {
+            if (ch === '"' && src[i + 1] === '"') {
+              curCell += '"';
+              i++;
+            } else if (ch === '"') {
+              inQuotes = false;
+            } else {
+              curCell += ch;
+            }
+          } else {
+            if (ch === '"') {
+              inQuotes = true;
+            } else if (ch === delimiter) {
+              curRow.push(curCell.trim());
+              curCell = "";
+            } else if (ch === "\n") {
+              curRow.push(curCell.trim());
+              if (curRow.some(function (c) { return c.length > 0; })) rows.push(curRow);
+              curRow = [];
+              curCell = "";
+            } else {
+              curCell += ch;
+            }
+          }
+        }
+        if (curCell.length > 0 || curRow.length > 0) {
+          curRow.push(curCell.trim());
+          if (curRow.some(function (c) { return c.length > 0; })) rows.push(curRow);
+        }
+        return rows;
+      }
+
+      function applyMetricRecord(runKey, descVal, metricsObj, touchedRunKeys) {
+        if (!runKey) return;
+        var run = findOrCreateRun(runKey);
+        if (descVal && typeof descVal === "string") {
+          run.desc = descVal.trim();
+        }
+        if (metricsObj && typeof metricsObj === "object") {
+          Object.keys(metricsObj).forEach(function (k) {
+            var v = metricsObj[k];
+            if (v !== null && v !== undefined && String(v).trim() !== "") {
+              run.metrics[k] = v;
+            }
+          });
+        }
+        if (touchedRunKeys && touchedRunKeys.indexOf(run.key) === -1) {
+          touchedRunKeys.push(run.key);
+        }
+      }
+
+      function parseMetricsCsvText(text) {
+        var rows = parseCsvRows(text);
+        if (rows.length < 2) return [];
+        var headers = rows[0];
+        var runColIdx = 0;
+        var descColIdx = -1;
+
+        for (var h = 0; h < headers.length; h++) {
+          var low = headers[h].toLowerCase().trim();
+          if (low === "run" || low === "key" || low === "name" || low === "experiment" || low === "id") {
+            runColIdx = h;
+          } else if (low === "desc" || low === "description" || low === "beschreibung") {
+            descColIdx = h;
+          }
+        }
+
+        var touched = [];
+        for (var r = 1; r < rows.length; r++) {
+          var row = rows[r];
+          var key = (row[runColIdx] || "").trim();
+          if (!key) continue;
+          var descVal = descColIdx >= 0 ? (row[descColIdx] || "") : "";
+          var metricsObj = {};
+          for (var c = 0; c < headers.length; c++) {
+            if (c === runColIdx || c === descColIdx) continue;
+            var colName = headers[c].trim();
+            if (!colName) continue;
+            if (row[c] !== undefined && row[c] !== "") {
+              metricsObj[colName] = row[c];
+            }
+          }
+          applyMetricRecord(key, descVal, metricsObj, touched);
+        }
+        return touched;
+      }
+
+      function parseMetricsJsonText(text, fallbackRunKey) {
+        var parsed = JSON.parse(text);
+        var touched = [];
+
+        if (parsed && typeof parsed === "object" && parsed.format === "studyhub-plot-compare" && Array.isArray(parsed.runs)) {
+          parsed.runs.forEach(function (item) {
+            if (!item || !item.key) return;
+            var run = findOrCreateRun(item.key);
+            if (item.desc) run.desc = item.desc;
+            if (item.metrics) Object.assign(run.metrics, item.metrics);
+            if (item.plots) Object.assign(run.plots, item.plots);
+            if (touched.indexOf(run.key) === -1) touched.push(run.key);
+          });
+          if (Array.isArray(parsed.comparePlots)) {
+            parsed.comparePlots.forEach(function (cp) {
+              if (cp && cp.name && cp.dataUrl) {
+                var exists = state.comparePlots.some(function (x) { return x.name === cp.name; });
+                if (!exists) state.comparePlots.push({ name: cp.name, dataUrl: cp.dataUrl });
+              }
+            });
+          }
+          return touched;
+        }
+
+        if (parsed && typeof parsed === "object" && Array.isArray(parsed.runs)) {
+          parsed.runs.forEach(function (item) {
+            if (!item || (!item.key && !item.run)) return;
+            var k = item.key || item.run;
+            var m = item.metrics && typeof item.metrics === "object" ? item.metrics : {};
+            applyMetricRecord(k, item.desc || item.description || "", m, touched);
+          });
+          return touched;
+        }
+
+        if (Array.isArray(parsed)) {
+          parsed.forEach(function (item) {
+            if (!item || typeof item !== "object") return;
+            var k = item.run || item.key || item.name || item.experiment || item.id;
+            if (!k) return;
+            var d = item.desc || item.description || item.beschreibung || "";
+            var m = {};
+            Object.keys(item).forEach(function (prop) {
+              var low = prop.toLowerCase();
+              if (low === "run" || low === "key" || low === "name" || low === "experiment" || low === "id" ||
+                  low === "desc" || low === "description" || low === "beschreibung") {
+                return;
+              }
+              m[prop] = item[prop];
+            });
+            applyMetricRecord(k, d, m, touched);
+          });
+          return touched;
+        }
+
+        if (parsed && typeof parsed === "object") {
+          if (fallbackRunKey) {
+            var desc = typeof parsed.desc === "string" ? parsed.desc : (typeof parsed.description === "string" ? parsed.description : "");
+            var flat = parsed.metrics && typeof parsed.metrics === "object" ? parsed.metrics : {};
+            if (!parsed.metrics) {
+              Object.keys(parsed).forEach(function (k) {
+                if (k !== "desc" && k !== "description" && typeof parsed[k] !== "object") {
+                  flat[k] = parsed[k];
+                }
+              });
+            }
+            applyMetricRecord(fallbackRunKey, desc, flat, touched);
+            return touched;
+          }
+
+          Object.keys(parsed).forEach(function (runKey) {
+            var entry = parsed[runKey];
+            if (!entry || typeof entry !== "object") return;
+            var desc = entry.desc || entry.description || "";
+            var m = entry.metrics && typeof entry.metrics === "object" ? entry.metrics : entry;
+            applyMetricRecord(runKey, desc, m, touched);
+          });
+        }
+        return touched;
+      }
+
+      /* Folder Auto-Parser */
+      function deriveRunFromSegments(folderSegs, rootFolderName) {
+        var cleaned = folderSegs.filter(function (seg) {
+          return !PLOT_FOLDER_NOISE[seg.toLowerCase()];
+        });
+        if (cleaned.length === 1 && cleaned[0].toLowerCase() === "compare") {
+          return { isCompare: true };
+        }
+        if (cleaned.length >= 2) {
+          return {
+            isCompare: false,
+            key: cleaned[0] + "/" + cleaned.slice(1).join("/")
+          };
+        }
+        if (cleaned.length === 1) {
+          return { isCompare: false, key: cleaned[0] };
+        }
+        return { isCompare: false, key: rootFolderName || "Plots" };
+      }
+
+      function importFolderFiles(fileList) {
+        var files = Array.prototype.slice.call(fileList || []);
+        if (files.length === 0) return;
+
+        var imageFiles = [];
+        var metricTasks = [];
+        var touchedRuns = [];
+        var addedPlots = [];
+        var addedCompare = false;
+
+        files.forEach(function (file) {
+          var rel = String(file.webkitRelativePath || file.name || "").replace(/\\/g, "/");
+          var parts = rel.split("/").filter(Boolean);
+          var rootFolder = parts.length > 1 ? parts[0] : "";
+          var inner = parts.length > 1 ? parts.slice(1) : parts;
+          var fileName = inner[inner.length - 1] || file.name;
+          var folderSegs = inner.slice(0, -1);
+
+          if (IMAGE_RX.test(fileName)) {
+            imageFiles.push({
+              file: file,
+              fileName: fileName,
+              target: deriveRunFromSegments(folderSegs, rootFolder)
+            });
+          } else if (/\.csv$/i.test(fileName) && folderSegs.length === 0) {
+            metricTasks.push(readFileAsText(file).then(function (txt) {
+              var t = parseMetricsCsvText(txt);
+              t.forEach(function (k) { if (touchedRuns.indexOf(k) === -1) touchedRuns.push(k); });
+            }).catch(function () {}));
+          } else if (/\.json$/i.test(fileName)) {
+            var cleanedSegs = folderSegs.filter(function (s) { return !PLOT_FOLDER_NOISE[s.toLowerCase()]; });
+            var fallbackKey = cleanedSegs.length >= 2
+              ? (cleanedSegs[0] + "/" + cleanedSegs.slice(1).join("/"))
+              : (cleanedSegs.length === 1 && cleanedSegs[0].toLowerCase() !== "compare" ? cleanedSegs[0] : "");
+            if (folderSegs.length === 0 || /^metrics\.json$/i.test(fileName)) {
+              metricTasks.push(readFileAsText(file).then(function (txt) {
+                var t = parseMetricsJsonText(txt, fallbackKey);
+                t.forEach(function (k) { if (touchedRuns.indexOf(k) === -1) touchedRuns.push(k); });
+              }).catch(function () {}));
+            }
+          }
+        });
+
+        if (imageFiles.length === 0 && metricTasks.length === 0) {
+          showToast("Keine passenden Plot-Bilder oder Metriken im Ordner gefunden.", true);
+          return;
+        }
+
+        var imgTasks = imageFiles.map(function (entry) {
+          return readFileAsDataUrl(entry.file).then(function (dataUrl) {
+            if (entry.target.isCompare) {
+              var existingIdx = -1;
+              for (var i = 0; i < state.comparePlots.length; i++) {
+                if (state.comparePlots[i].name === entry.fileName) { existingIdx = i; break; }
+              }
+              if (existingIdx >= 0) state.comparePlots[existingIdx].dataUrl = dataUrl;
+              else state.comparePlots.push({ name: entry.fileName, dataUrl: dataUrl });
+              addedCompare = true;
+            } else {
+              var run = findOrCreateRun(entry.target.key);
+              run.plots[entry.fileName] = dataUrl;
+              if (touchedRuns.indexOf(run.key) === -1) touchedRuns.push(run.key);
+              if (addedPlots.indexOf(entry.fileName) === -1) addedPlots.push(entry.fileName);
+            }
+          });
+        });
+
+        Promise.all(imgTasks.concat(metricTasks)).then(function () {
+          if (hasAnyMetrics() && addedPlots.indexOf("__table__") === -1) {
+            addedPlots.unshift("__table__");
+          }
+          if (addedCompare && addedPlots.indexOf("__compare__") === -1) {
+            addedPlots.push("__compare__");
+          }
+          ensureSelectionsValid(touchedRuns, addedPlots);
+          renderAll();
+          persistState();
+          showToast(imageFiles.length + " Plot(s) aus Ordner geladen.");
+        });
+      }
+
+      function importMetricsFile(file) {
+        if (!file) return;
+        readFileAsText(file).then(function (txt) {
+          var touched = /\.csv$/i.test(file.name) ? parseMetricsCsvText(txt) : parseMetricsJsonText(txt, "");
+          var addPlots = hasAnyMetrics() ? ["__table__"] : [];
+          if (state.comparePlots.length > 0) addPlots.push("__compare__");
+          ensureSelectionsValid(touched, addPlots);
+          renderAll();
+          persistState();
+          showToast("Metriken aus „" + file.name + "“ geladen.");
+        }).catch(function (err) {
+          showToast("Metriken konnten nicht gelesen werden: " + (err && err.message ? err.message : "Fehler"), true);
+        });
+      }
+
+      /* Run Grouping & Rendering */
+      function buildExpGroups() {
+        var map = Object.create(null);
+        var order = [];
+        state.runs.forEach(function (r) {
+          if (!map[r.exp]) {
+            map[r.exp] = [];
+            order.push(r.exp);
+          }
+          map[r.exp].push(r);
+        });
+        return order.map(function (exp) {
+          return { exp: exp, runs: map[exp] };
+        });
+      }
+
+      function closeRunMenu() {
+        openMenuExp = null;
+        dom.runMenu.hidden = true;
+      }
+
+      function openRunMenu(group, anchorBtn) {
+        if (openMenuExp === group.exp && !dom.runMenu.hidden) {
+          closeRunMenu();
+          return;
+        }
+        openMenuExp = group.exp;
+        dom.runMenu.textContent = "";
+
+        var actions = document.createElement("div");
+        actions.className = "rm-actions";
+
+        var allBtn = document.createElement("button");
+        allBtn.type = "button";
+        allBtn.textContent = "Alle Runs";
+        allBtn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          group.runs.forEach(function (r) {
+            if (state.selectedRuns.indexOf(r.key) === -1) state.selectedRuns.push(r.key);
+          });
+          renderAll();
+          persistState();
+          openRunMenu(group, anchorBtn);
+        });
+
+        var firstBtn = document.createElement("button");
+        firstBtn.type = "button";
+        firstBtn.textContent = "Nur erster";
+        firstBtn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          group.runs.forEach(function (r, idx) {
+            var pos = state.selectedRuns.indexOf(r.key);
+            if (idx === 0 && pos === -1) state.selectedRuns.push(r.key);
+            if (idx > 0 && pos !== -1) state.selectedRuns.splice(pos, 1);
+          });
+          renderAll();
+          persistState();
+          openRunMenu(group, anchorBtn);
+        });
+
+        actions.appendChild(allBtn);
+        actions.appendChild(firstBtn);
+        dom.runMenu.appendChild(actions);
+
+        group.runs.forEach(function (r) {
+          var row = document.createElement("div");
+          row.className = "rm-row";
+
+          var lbl = document.createElement("label");
+          var cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = state.selectedRuns.indexOf(r.key) !== -1;
+          cb.addEventListener("change", function () {
+            var idx = state.selectedRuns.indexOf(r.key);
+            if (cb.checked && idx === -1) state.selectedRuns.push(r.key);
+            else if (!cb.checked && idx !== -1) state.selectedRuns.splice(idx, 1);
+            renderAll();
+            persistState();
+          });
+
+          var nameEl = document.createElement("strong");
+          nameEl.textContent = r.runName || r.key;
+          lbl.appendChild(cb);
+          lbl.appendChild(nameEl);
+
+          if (r.desc) {
+            var descEl = document.createElement("span");
+            descEl.className = "rm-desc";
+            descEl.textContent = r.desc;
+            lbl.appendChild(descEl);
+          }
+
+          var delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "chip-del-btn";
+          delBtn.title = "Run entfernen";
+          delBtn.textContent = "✕";
+          delBtn.addEventListener("click", function (e) {
+            e.stopPropagation();
+            deleteRun(r.key);
+          });
+
+          row.appendChild(lbl);
+          row.appendChild(delBtn);
+          dom.runMenu.appendChild(row);
+        });
+
+        dom.runMenu.hidden = false;
+        var rect = anchorBtn.getBoundingClientRect();
+        var mw = dom.runMenu.offsetWidth || 220;
+        var mh = dom.runMenu.offsetHeight || 160;
+        dom.runMenu.style.left = Math.max(8, Math.min(window.innerWidth - mw - 10, rect.left)) + "px";
+        dom.runMenu.style.top = Math.max(8, Math.min(window.innerHeight - mh - 10, rect.bottom + 4)) + "px";
+      }
+
+      function deleteRun(runKey) {
+        state.runs = state.runs.filter(function (r) { return r.key !== runKey; });
+        state.selectedRuns = state.selectedRuns.filter(function (k) { return k !== runKey; });
+        closeRunMenu();
+        ensureSelectionsValid();
+        renderAll();
+        persistState();
+      }
+
+      function renderRunChips() {
+        dom.runChips.textContent = "";
+        var groups = buildExpGroups();
+        if (groups.length === 0) {
+          var empty = document.createElement("div");
+          empty.className = "chips-empty";
+          empty.textContent = "Noch keine Runs geladen.";
+          dom.runChips.appendChild(empty);
+          return;
+        }
+
+        groups.forEach(function (g) {
+          var selectedInGroup = g.runs.filter(function (r) {
+            return state.selectedRuns.indexOf(r.key) !== -1;
+          });
+          var anySelected = selectedInGroup.length > 0;
+
+          var chip = document.createElement("div");
+          chip.className = "exp-chip" + (anySelected ? " is-checked" : "");
+
+          var lbl = document.createElement("label");
+          var cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = anySelected;
+          cb.addEventListener("change", function () {
+            if (cb.checked) {
+              g.runs.forEach(function (r) {
+                if (state.selectedRuns.indexOf(r.key) === -1) state.selectedRuns.push(r.key);
+              });
+            } else {
+              state.selectedRuns = state.selectedRuns.filter(function (k) {
+                return !g.runs.some(function (r) { return r.key === k; });
+              });
+            }
+            renderAll();
+            persistState();
+          });
+          lbl.appendChild(cb);
+          lbl.appendChild(document.createTextNode(g.exp));
+          chip.appendChild(lbl);
+
+          if (g.runs.length > 1) {
+            var ddBtn = document.createElement("button");
+            ddBtn.type = "button";
+            ddBtn.className = "run-dd-btn";
+            ddBtn.textContent = selectedInGroup.length + "/" + g.runs.length + " Runs ▾";
+            ddBtn.addEventListener("click", function (e) {
+              e.stopPropagation();
+              openRunMenu(g, ddBtn);
+            });
+            chip.appendChild(ddBtn);
+          } else {
+            var singleDel = document.createElement("button");
+            singleDel.type = "button";
+            singleDel.className = "chip-del-btn";
+            singleDel.title = "Run entfernen";
+            singleDel.textContent = "✕";
+            singleDel.addEventListener("click", function (e) {
+              e.stopPropagation();
+              deleteRun(g.runs[0].key);
+            });
+            chip.appendChild(singleDel);
+          }
+
+          dom.runChips.appendChild(chip);
+        });
+      }
+
+      function renderPlotChips() {
+        dom.plotChips.textContent = "";
+        var options = [];
+        if (hasAnyMetrics()) options.push({ value: "__table__", label: "📊 Metrik-Tabelle" });
+        if (state.comparePlots.length > 0) options.push({ value: "__compare__", label: "📈 Compare-Plots" });
+        getAllPlotTypes().forEach(function (p) {
+          options.push({ value: p, label: p });
+        });
+
+        if (options.length === 0) {
+          var empty = document.createElement("div");
+          empty.className = "chips-empty";
+          empty.textContent = "Noch keine Plots oder Metriken geladen.";
+          dom.plotChips.appendChild(empty);
+          return;
+        }
+
+        options.forEach(function (opt) {
+          var checked = state.selectedPlots.indexOf(opt.value) !== -1;
+          var lbl = document.createElement("label");
+          lbl.className = "chip" + (checked ? " is-checked" : "");
+
+          var cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = checked;
+          cb.addEventListener("change", function () {
+            var idx = state.selectedPlots.indexOf(opt.value);
+            if (cb.checked && idx === -1) state.selectedPlots.push(opt.value);
+            else if (!cb.checked && idx !== -1) state.selectedPlots.splice(idx, 1);
+            renderPlotChips();
+            renderContent();
+            persistState();
+          });
+
+          lbl.appendChild(cb);
+          lbl.appendChild(document.createTextNode(opt.label));
+          dom.plotChips.appendChild(lbl);
+        });
+      }
+
+      function parseNumericForSort(val) {
+        if (val === null || val === undefined) return NaN;
+        var s = String(val).trim().replace(",", ".");
+        var match = s.match(/^[+-]?\d+(?:\.\d+)?/);
+        return match ? parseFloat(match[0]) : NaN;
+      }
+
+      function gridColumnsStyle(itemCount) {
+        var mode = state.colMode || "3";
+        if (mode === "all") {
+          return "repeat(" + Math.max(1, itemCount) + ", minmax(240px, 1fr))";
+        }
+        if (mode === "auto") {
+          return "repeat(auto-fit, minmax(320px, 1fr))";
+        }
+        return "repeat(" + mode + ", minmax(0, 1fr))";
+      }
+
+      function openLightbox(items, startIdx) {
+        lightboxItems = items || [];
+        lightboxIndex = startIdx;
+        updateLightbox();
+        dom.lightbox.hidden = false;
+      }
+
+      function updateLightbox() {
+        if (lightboxIndex < 0 || lightboxIndex >= lightboxItems.length) return;
+        var item = lightboxItems[lightboxIndex];
+        dom.lbImg.src = item.src;
+        dom.lbCaption.textContent = item.caption + " (" + (lightboxIndex + 1) + "/" + lightboxItems.length + ")";
+        dom.lbPrevBtn.disabled = lightboxItems.length <= 1;
+        dom.lbNextBtn.disabled = lightboxItems.length <= 1;
+      }
+
+      function stepLightbox(delta) {
+        if (lightboxItems.length <= 1) return;
+        lightboxIndex = ((lightboxIndex + delta) % lightboxItems.length + lightboxItems.length) % lightboxItems.length;
+        updateLightbox();
+      }
+
+      function closeLightbox() {
+        dom.lightbox.hidden = true;
+        dom.lbImg.removeAttribute("src");
+        lightboxItems = [];
+        lightboxIndex = -1;
+      }
+
+      function renderEmptyState() {
+        var box = document.createElement("div");
+        box.className = "pv-empty";
+
+        box.innerHTML =
+          '<div class="pv-empty-icon">📊</div>' +
+          '<h2>Plots &amp; Experimente nebeneinander vergleichen</h2>' +
+          '<p>Wähle einen Ergebnis-Ordner aus, füge einzelne Runs manuell hinzu oder ziehe Plot-Bilder bzw. <code>metrics.csv</code> / <code>data.json</code> direkt hierher.</p>';
+
+        var btnRow = document.createElement("div");
+        btnRow.className = "pv-empty-actions";
+
+        var folderBtn = document.createElement("button");
+        folderBtn.type = "button";
+        folderBtn.className = "btn btn-primary";
+        folderBtn.textContent = "📂 Ergebnis-Ordner laden";
+        folderBtn.addEventListener("click", function () {
+          dom.folderInput.value = "";
+          dom.folderInput.click();
+        });
+
+        var addBtn = document.createElement("button");
+        addBtn.type = "button";
+        addBtn.className = "btn";
+        addBtn.textContent = "+ Run manuell anlegen";
+        addBtn.addEventListener("click", openAddRunDialog);
+
+        btnRow.appendChild(folderBtn);
+        btnRow.appendChild(addBtn);
+        box.appendChild(btnRow);
+
+        var hint = document.createElement("div");
+        hint.className = "pv-format-hint";
+        hint.innerHTML =
+          '<strong>Erkannte Struktur:</strong><br>' +
+          '• Ordner wie <code>Experiment/Run/plots/kurve.png</code> oder <code>Variante_A/kurve.png</code> (gleicher Dateiname = automatischer Direktvergleich).<br>' +
+          '• Optionale <code>metrics.csv</code> (Spalte <code>run</code> + beliebige Kennzahlen) oder <code>data.json</code> / <code>metrics.json</code> für die sortierbare Vergleichstabelle.';
+        box.appendChild(hint);
+
+        box.addEventListener("dragover", function (e) {
+          if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") !== -1) {
+            e.preventDefault();
+            box.classList.add("is-dragover");
+          }
+        });
+        box.addEventListener("dragleave", function (e) {
+          if (!box.contains(e.relatedTarget)) box.classList.remove("is-dragover");
+        });
+        box.addEventListener("drop", function (e) {
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            e.preventDefault();
+            box.classList.remove("is-dragover");
+            handleLooseDroppedFiles(e.dataTransfer.files);
+          }
+        });
+
+        dom.contentArea.appendChild(box);
+      }
+
+      function renderMetricsTable(activeRuns) {
+        var metricKeys = [];
+        var metricSeen = Object.create(null);
+        var hasDesc = false;
+
+        activeRuns.forEach(function (r) {
+          if (r.desc) hasDesc = true;
+          Object.keys(r.metrics || {}).forEach(function (k) {
+            if (!metricSeen[k]) {
+              metricSeen[k] = true;
+              metricKeys.push(k);
+            }
+          });
+        });
+
+        if (metricKeys.length === 0) return;
+
+        var sortedRuns = activeRuns.slice();
+        if (sortState.key) {
+          sortedRuns.sort(function (a, b) {
+            var va = sortState.key === "__run__" ? a.key : (sortState.key === "__desc__" ? a.desc : (a.metrics && a.metrics[sortState.key]));
+            var vb = sortState.key === "__run__" ? b.key : (sortState.key === "__desc__" ? b.desc : (b.metrics && b.metrics[sortState.key]));
+            var na = parseNumericForSort(va);
+            var nb = parseNumericForSort(vb);
+            if (!isNaN(na) && !isNaN(nb)) {
+              return (na - nb) * sortState.dir;
+            }
+            return String(va || "").localeCompare(String(vb || ""), "de", { numeric: true }) * sortState.dir;
+          });
+        }
+
+        var sec = document.createElement("section");
+        sec.className = "section";
+
+        var head = document.createElement("div");
+        head.className = "section-head";
+        var h3 = document.createElement("h3");
+        h3.textContent = "Metrik-Vergleich";
+        var sub = document.createElement("span");
+        sub.className = "section-sub";
+        sub.textContent = "Klick auf Spaltenkopf zum Sortieren";
+        head.appendChild(h3);
+        head.appendChild(sub);
+        sec.appendChild(head);
+
+        var wrap = document.createElement("div");
+        wrap.className = "table-wrap";
+        var table = document.createElement("table");
+        var thead = document.createElement("thead");
+        var headRow = document.createElement("tr");
+
+        function makeTh(label, sortKey, isText) {
+          var th = document.createElement("th");
+          if (isText) th.className = "is-text-col";
+          var arrow = sortState.key === sortKey ? (sortState.dir === 1 ? " ↑" : " ↓") : "";
+          th.textContent = label + arrow;
+          th.addEventListener("click", function () {
+            if (sortState.key === sortKey) {
+              sortState.dir = -sortState.dir;
+            } else {
+              sortState.key = sortKey;
+              sortState.dir = 1;
+            }
+            renderContent();
+          });
+          return th;
+        }
+
+        headRow.appendChild(makeTh("Run", "__run__", true));
+        if (hasDesc) headRow.appendChild(makeTh("Beschreibung", "__desc__", true));
+        metricKeys.forEach(function (k) {
+          headRow.appendChild(makeTh(k, k, false));
+        });
+        thead.appendChild(headRow);
+        table.appendChild(thead);
+
+        var tbody = document.createElement("tbody");
+        sortedRuns.forEach(function (r) {
+          var tr = document.createElement("tr");
+          tr.dataset.searchText = [r.key, r.desc].concat(metricKeys.map(function (k) { return k + " " + (r.metrics[k] || ""); })).join(" ").toLowerCase();
+
+          var tdRun = document.createElement("td");
+          tdRun.className = "is-text-col";
+          var strong = document.createElement("strong");
+          strong.textContent = r.key;
+          tdRun.appendChild(strong);
+          tr.appendChild(tdRun);
+
+          if (hasDesc) {
+            var tdDesc = document.createElement("td");
+            tdDesc.className = "is-text-col";
+            tdDesc.textContent = r.desc || "—";
+            tr.appendChild(tdDesc);
+          }
+
+          metricKeys.forEach(function (k) {
+            var td = document.createElement("td");
+            var val = r.metrics && r.metrics[k] !== undefined ? r.metrics[k] : "—";
+            td.textContent = String(val);
+            tr.appendChild(td);
+          });
+
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        wrap.appendChild(table);
+        sec.appendChild(wrap);
+        dom.contentArea.appendChild(sec);
+      }
+
+      function renderComparePlotsSection() {
+        if (state.comparePlots.length === 0) return;
+        var sec = document.createElement("section");
+        sec.className = "section";
+
+        var head = document.createElement("div");
+        head.className = "section-head";
+        var h3 = document.createElement("h3");
+        h3.textContent = "Übergreifende Compare-Plots";
+        head.appendChild(h3);
+        sec.appendChild(head);
+
+        var grid = document.createElement("div");
+        grid.className = "grid";
+        grid.style.gridTemplateColumns = gridColumnsStyle(state.comparePlots.length);
+
+        var lbList = state.comparePlots.map(function (cp) {
+          return { src: cp.dataUrl, caption: "Compare — " + cp.name };
+        });
+
+        state.comparePlots.forEach(function (cp, idx) {
+          var card = document.createElement("div");
+          card.className = "card";
+          card.dataset.searchText = ("compare " + cp.name).toLowerCase();
+
+          var cHead = document.createElement("div");
+          cHead.className = "card-head";
+          var title = document.createElement("span");
+          title.className = "card-title";
+          title.textContent = cp.name;
+          cHead.appendChild(title);
+          card.appendChild(cHead);
+
+          var img = document.createElement("img");
+          img.src = cp.dataUrl;
+          img.alt = cp.name;
+          img.loading = "lazy";
+          img.addEventListener("click", function () {
+            openLightbox(lbList, idx);
+          });
+          card.appendChild(img);
+          grid.appendChild(card);
+        });
+
+        sec.appendChild(grid);
+        dom.contentArea.appendChild(sec);
+      }
+
+      function renderPlotTypeSection(plotName, activeRuns) {
+        var sec = document.createElement("section");
+        sec.className = "section";
+
+        var head = document.createElement("div");
+        head.className = "section-head";
+        var h3 = document.createElement("h3");
+        h3.textContent = plotName;
+        head.appendChild(h3);
+        sec.appendChild(head);
+
+        var grid = document.createElement("div");
+        grid.className = "grid";
+        grid.style.gridTemplateColumns = gridColumnsStyle(activeRuns.length);
+
+        var lbList = [];
+        activeRuns.forEach(function (r) {
+          if (r.plots && r.plots[plotName]) {
+            lbList.push({ src: r.plots[plotName], caption: r.key + " — " + plotName, runKey: r.key });
+          }
+        });
+
+        activeRuns.forEach(function (r) {
+          var card = document.createElement("div");
+          card.className = "card";
+          card.dataset.searchText = (r.key + " " + r.desc + " " + plotName).toLowerCase();
+
+          var cHead = document.createElement("div");
+          cHead.className = "card-head";
+
+          var title = document.createElement("span");
+          title.className = "card-title";
+          title.textContent = r.key;
+          cHead.appendChild(title);
+
+          if (r.desc) {
+            var sub = document.createElement("span");
+            sub.className = "card-sub";
+            sub.title = r.desc;
+            sub.textContent = r.desc;
+            cHead.appendChild(sub);
+          }
+          card.appendChild(cHead);
+
+          var src = r.plots && r.plots[plotName];
+          if (src) {
+            var img = document.createElement("img");
+            img.src = src;
+            img.alt = r.key + " – " + plotName;
+            img.loading = "lazy";
+            img.addEventListener("click", function () {
+              var idx = 0;
+              for (var i = 0; i < lbList.length; i++) {
+                if (lbList[i].runKey === r.key) { idx = i; break; }
+              }
+              openLightbox(lbList, idx);
+            });
+            card.appendChild(img);
+          } else {
+            var missing = document.createElement("div");
+            missing.className = "card-missing";
+            missing.textContent = "Plot in diesem Run nicht vorhanden";
+            card.appendChild(missing);
+          }
+
+          grid.appendChild(card);
+        });
+
+        sec.appendChild(grid);
+        dom.contentArea.appendChild(sec);
+      }
+
+      function renderContent() {
+        dom.contentArea.textContent = "";
+
+        if (state.runs.length === 0 && state.comparePlots.length === 0) {
+          renderEmptyState();
+          return;
+        }
+
+        var activeRuns = state.runs.filter(function (r) {
+          return state.selectedRuns.indexOf(r.key) !== -1;
+        });
+
+        var hasCompareOnly = state.selectedPlots.indexOf("__compare__") !== -1 && state.comparePlots.length > 0;
+        if ((activeRuns.length === 0 && !hasCompareOnly) || state.selectedPlots.length === 0) {
+          var msgSec = document.createElement("div");
+          msgSec.className = "section";
+          msgSec.textContent = "Bitte oben mindestens einen Run und eine Ansicht (Tabelle oder Plot) auswählen.";
+          dom.contentArea.appendChild(msgSec);
+          return;
+        }
+
+        if (state.selectedPlots.indexOf("__table__") !== -1 && activeRuns.length > 0) {
+          renderMetricsTable(activeRuns);
+        }
+
+        if (state.selectedPlots.indexOf("__compare__") !== -1) {
+          renderComparePlotsSection();
+        }
+
+        getAllPlotTypes().forEach(function (plotName) {
+          if (state.selectedPlots.indexOf(plotName) !== -1 && activeRuns.length > 0) {
+            renderPlotTypeSection(plotName, activeRuns);
+          }
+        });
+
+        applySearchHighlight(searchQuery, false);
+      }
+
+      function updateSummaryBadge() {
+        var plotCount = getAllPlotTypes().length + state.comparePlots.length;
+        dom.summaryBadge.textContent = state.runs.length + " Runs · " + plotCount + " Plot-Typen";
+      }
+
+      function renderAll() {
+        dom.colModeSelect.value = state.colMode || "3";
+        updateSummaryBadge();
+        renderRunChips();
+        renderPlotChips();
+        renderContent();
+      }
+
+      /* Manual Run Dialog & Loose File Drop */
+      function openAddRunDialog() {
+        dom.addRunForm.reset();
+        dom.addRunDialog.showModal();
+        dom.runNameInput.focus();
+      }
+
+      function handleAddRunSubmit(e) {
+        e.preventDefault();
+        var key = dom.runNameInput.value.trim();
+        if (!key) return;
+
+        var run = findOrCreateRun(key);
+        var desc = dom.runDescInput.value.trim();
+        if (desc) run.desc = desc;
+
+        var metricLines = dom.runMetricsInput.value.split(/\r?\n/);
+        metricLines.forEach(function (line) {
+          var idx = line.indexOf("=");
+          if (idx === -1) idx = line.indexOf(":");
+          if (idx > 0) {
+            var k = line.slice(0, idx).trim();
+            var v = line.slice(idx + 1).trim();
+            if (k && v !== "") run.metrics[k] = v;
+          }
+        });
+
+        var files = Array.prototype.slice.call(dom.runFilesInput.files || []).filter(function (f) {
+          return IMAGE_RX.test(f.name || "");
+        });
+
+        Promise.all(files.map(function (f) {
+          return readFileAsDataUrl(f).then(function (dataUrl) {
+            run.plots[f.name] = dataUrl;
+            return f.name;
+          });
+        })).then(function (addedNames) {
+          var addPlots = addedNames.slice();
+          if (hasAnyMetrics()) addPlots.unshift("__table__");
+          ensureSelectionsValid([run.key], addPlots);
+          dom.addRunDialog.close();
+          renderAll();
+          persistState();
+          showToast("Run „" + run.key + "“ gespeichert.");
+        });
+      }
+
+      function handleLooseDroppedFiles(fileList) {
+        var files = Array.prototype.slice.call(fileList || []);
+        var metricFiles = files.filter(function (f) { return /\.(csv|json)$/i.test(f.name || ""); });
+        var imgFiles = files.filter(function (f) { return IMAGE_RX.test(f.name || ""); });
+
+        var tasks = [];
+        var touchedRuns = [];
+        var addedPlots = [];
+
+        metricFiles.forEach(function (f) {
+          tasks.push(readFileAsText(f).then(function (txt) {
+            var t = /\.csv$/i.test(f.name) ? parseMetricsCsvText(txt) : parseMetricsJsonText(txt, "");
+            t.forEach(function (k) { if (touchedRuns.indexOf(k) === -1) touchedRuns.push(k); });
+          }).catch(function () {}));
+        });
+
+        if (imgFiles.length > 0) {
+          var run = findOrCreateRun("Run " + (state.runs.length + 1));
+          if (touchedRuns.indexOf(run.key) === -1) touchedRuns.push(run.key);
+          imgFiles.forEach(function (f) {
+            tasks.push(readFileAsDataUrl(f).then(function (dataUrl) {
+              run.plots[f.name] = dataUrl;
+              if (addedPlots.indexOf(f.name) === -1) addedPlots.push(f.name);
+            }));
+          });
+        }
+
+        if (tasks.length === 0) return;
+        Promise.all(tasks).then(function () {
+          if (hasAnyMetrics()) addedPlots.unshift("__table__");
+          ensureSelectionsValid(touchedRuns, addedPlots);
+          renderAll();
+          persistState();
+          showToast("Dateien importiert.");
+        });
+      }
+
+      function exportJson() {
+        var payload = {
+          format: "studyhub-plot-compare",
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          runs: state.runs,
+          comparePlots: state.comparePlots
+        };
+        var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "plot-vergleich.json";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        showToast("Plot-Vergleich als JSON exportiert.");
+      }
+
+      /* StudyHub Search Bridge */
+      function sendSearchIndex() {
+        if (!isEmbedded) return;
+        var parts = [];
+        state.runs.forEach(function (r) {
+          parts.push(r.key, r.desc);
+          Object.keys(r.metrics || {}).forEach(function (k) { parts.push(k, r.metrics[k]); });
+          Object.keys(r.plots || {}).forEach(function (p) { parts.push(p); });
+        });
+        state.comparePlots.forEach(function (cp) { parts.push(cp.name); });
+        var text = parts.filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+        try {
+          global.parent.postMessage({ channel: "studyhub", type: "search:index", text: text }, "*");
+        } catch (_e) {}
+      }
+
+      function postSearchMatches() {
+        if (!isEmbedded) return;
+        try {
+          global.parent.postMessage({
+            channel: "studyhub",
+            type: "search:matches",
+            count: searchHitEls.length,
+            index: currentSearchIdx
+          }, "*");
+        } catch (_e) {}
+      }
+
+      function applySearchHighlight(query, shouldScroll) {
+        searchQuery = String(query || "");
+        var prev = dom.contentArea.querySelectorAll(".is-search-hit, .is-search-current");
+        for (var i = 0; i < prev.length; i++) {
+          prev[i].classList.remove("is-search-hit", "is-search-current");
+        }
+        searchHitEls = [];
+        currentSearchIdx = -1;
+
+        var trimmed = searchQuery.trim().toLowerCase();
+        if (trimmed) {
+          var tokens = trimmed.split(/\s+/).filter(Boolean);
+          var candidates = dom.contentArea.querySelectorAll("[data-search-text]");
+          for (var j = 0; j < candidates.length; j++) {
+            var el = candidates[j];
+            var hay = el.dataset.searchText || "";
+            var ok = true;
+            for (var t = 0; t < tokens.length; t++) {
+              if (hay.indexOf(tokens[t]) === -1) { ok = false; break; }
+            }
+            if (ok) {
+              el.classList.add("is-search-hit");
+              searchHitEls.push(el);
+            }
+          }
+          if (searchHitEls.length > 0) {
+            currentSearchIdx = 0;
+            searchHitEls[0].classList.add("is-search-current");
+            if (shouldScroll) {
+              try { searchHitEls[0].scrollIntoView({ behavior: "smooth", block: "center" }); } catch (_e) {}
+            }
+          }
+        }
+        postSearchMatches();
+      }
+
+      function stepSearchMatch(delta) {
+        if (searchHitEls.length === 0) return;
+        if (currentSearchIdx >= 0 && searchHitEls[currentSearchIdx]) {
+          searchHitEls[currentSearchIdx].classList.remove("is-search-current");
+        }
+        currentSearchIdx = ((currentSearchIdx + (Number(delta) || 1)) % searchHitEls.length + searchHitEls.length) % searchHitEls.length;
+        var target = searchHitEls[currentSearchIdx];
+        target.classList.add("is-search-current");
+        try { target.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (_e) {}
+        postSearchMatches();
+      }
+
+      function applyIncomingInit(incomingState, theme) {
+        if (theme) applyTheme(theme);
+        if (incomingState && typeof incomingState === "object") {
+          state.runs = Array.isArray(incomingState.runs) ? incomingState.runs : [];
+          state.comparePlots = Array.isArray(incomingState.comparePlots) ? incomingState.comparePlots : [];
+          state.selectedRuns = Array.isArray(incomingState.selectedRuns) ? incomingState.selectedRuns : state.runs.map(function (r) { return r.key; });
+          state.selectedPlots = Array.isArray(incomingState.selectedPlots) ? incomingState.selectedPlots : [];
+          state.colMode = incomingState.colMode || "3";
+        }
+        ensureSelectionsValid();
+        hasInitialized = true;
+        renderAll();
+        sendSearchIndex();
+      }
+
+      function bindEvents() {
+        dom.loadFolderBtn.addEventListener("click", function () {
+          dom.folderInput.value = "";
+          dom.folderInput.click();
+        });
+        dom.folderInput.addEventListener("change", function () {
+          if (dom.folderInput.files && dom.folderInput.files.length > 0) {
+            importFolderFiles(dom.folderInput.files);
+          }
+        });
+
+        dom.loadMetricsBtn.addEventListener("click", function () {
+          dom.metricsInput.value = "";
+          dom.metricsInput.click();
+        });
+        dom.metricsInput.addEventListener("change", function () {
+          if (dom.metricsInput.files && dom.metricsInput.files[0]) {
+            importMetricsFile(dom.metricsInput.files[0]);
+          }
+        });
+
+        dom.addRunBtn.addEventListener("click", openAddRunDialog);
+        dom.closeAddRunBtn.addEventListener("click", function () { dom.addRunDialog.close(); });
+        dom.cancelAddRunBtn.addEventListener("click", function () { dom.addRunDialog.close(); });
+        dom.addRunForm.addEventListener("submit", handleAddRunSubmit);
+        dom.addRunDialog.addEventListener("click", function (e) {
+          if (e.target === dom.addRunDialog) dom.addRunDialog.close();
+        });
+
+        dom.colModeSelect.addEventListener("change", function () {
+          state.colMode = dom.colModeSelect.value;
+          renderContent();
+          persistState();
+        });
+
+        dom.exportJsonBtn.addEventListener("click", exportJson);
+        dom.clearAllBtn.addEventListener("click", function () {
+          if (state.runs.length === 0 && state.comparePlots.length === 0) return;
+          if (!global.confirm("Alle geladenen Runs, Plots und Metriken in diesem Tab löschen?")) return;
+          state.runs = [];
+          state.comparePlots = [];
+          state.selectedRuns = [];
+          state.selectedPlots = [];
+          sortState = { key: null, dir: 1 };
+          renderAll();
+          persistState();
+          showToast("Plot-Vergleich geleert.");
+        });
+
+        dom.runsAllBtn.addEventListener("click", function () {
+          state.selectedRuns = state.runs.map(function (r) { return r.key; });
+          renderAll();
+          persistState();
+        });
+        dom.runsNoneBtn.addEventListener("click", function () {
+          state.selectedRuns = [];
+          renderAll();
+          persistState();
+        });
+
+        dom.plotsAllBtn.addEventListener("click", function () {
+          var next = [];
+          if (hasAnyMetrics()) next.push("__table__");
+          if (state.comparePlots.length > 0) next.push("__compare__");
+          state.selectedPlots = next.concat(getAllPlotTypes());
+          renderPlotChips();
+          renderContent();
+          persistState();
+        });
+        dom.plotsNoneBtn.addEventListener("click", function () {
+          state.selectedPlots = [];
+          renderPlotChips();
+          renderContent();
+          persistState();
+        });
+
+        /* Lightbox */
+        dom.lbCloseBtn.addEventListener("click", closeLightbox);
+        dom.lbPrevBtn.addEventListener("click", function (e) { e.stopPropagation(); stepLightbox(-1); });
+        dom.lbNextBtn.addEventListener("click", function (e) { e.stopPropagation(); stepLightbox(1); });
+        dom.lightbox.addEventListener("click", function (e) {
+          if (e.target === dom.lightbox) closeLightbox();
+        });
+
+        document.addEventListener("pointerdown", function (e) {
+          if (!dom.runMenu.hidden && !dom.runMenu.contains(e.target) && !e.target.closest(".run-dd-btn")) {
+            closeRunMenu();
+          }
+        });
+
+        document.addEventListener("keydown", function (e) {
+          if (!dom.lightbox.hidden) {
+            if (e.key === "Escape") closeLightbox();
+            else if (e.key === "ArrowLeft") stepLightbox(-1);
+            else if (e.key === "ArrowRight") stepLightbox(1);
+          } else if (e.key === "Escape" && !dom.runMenu.hidden) {
+            closeRunMenu();
+          }
+        });
+
+        global.addEventListener("message", function (event) {
+          var msg = event && event.data;
+          if (!msg || (msg.channel !== "studyhub" && msg.channel !== "lernhub")) return;
+          if (msg.type === "init") {
+            applyIncomingInit(msg.state, msg.theme);
+          } else if (msg.type === "theme" && msg.theme) {
+            applyTheme(msg.theme);
+          } else if (msg.type === "search:highlight") {
+            applySearchHighlight(msg.query, true);
+          } else if (msg.type === "search:step") {
+            stepSearchMatch(msg.delta);
+          }
+        });
+      }
+
+      function boot() {
+        cacheDom();
+        bindEvents();
+
+        var prefersDark = global.matchMedia && global.matchMedia("(prefers-color-scheme: dark)").matches;
+        if (isEmbedded) {
+          applyTheme(prefersDark ? "dark" : "light");
+          try {
+            global.parent.postMessage({ channel: "studyhub", type: "ready" }, "*");
+          } catch (_e) {}
+          setTimeout(function () {
+            if (!hasInitialized) {
+              loadStandaloneState().then(function (st) {
+                if (!hasInitialized) applyIncomingInit(st, prefersDark ? "dark" : "light");
+              });
+            }
+          }, 400);
+        } else {
+          loadStandaloneState().then(function (st) {
+            applyIncomingInit(st, prefersDark ? "dark" : "light");
+          });
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", boot);
+      } else {
+        boot();
+      }
+    })(window);
+  </script>
+</body>
+</html>

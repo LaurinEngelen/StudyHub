@@ -57,6 +57,7 @@
     dom.closeAddTabDialogBtn = document.getElementById("closeAddTabDialogBtn");
     dom.addMindmapTabBtn = document.getElementById("addMindmapTabBtn");
     dom.addDocsTabBtn = document.getElementById("addDocsTabBtn");
+    dom.addPlotCompareTabBtn = document.getElementById("addPlotCompareTabBtn");
     dom.importDropzone = document.getElementById("importDropzone");
     dom.importFilesInput = document.getElementById("importFilesInput");
     dom.linkPageFilesBtn = document.getElementById("linkPageFilesBtn");
@@ -1238,6 +1239,11 @@
       baseId: "dokumente",
       baseTitle: "Dokumente",
       src: "pages/_dokumente.html"
+    },
+    plotCompare: {
+      baseId: "plot-vergleich",
+      baseTitle: "Plot-Vergleich",
+      src: "pages/_plot-vergleich.html"
     }
   };
 
@@ -1484,6 +1490,11 @@
     if (dom.addDocsTabBtn) {
       dom.addDocsTabBtn.addEventListener("click", function () {
         addBuiltInToolTab("documents");
+      });
+    }
+    if (dom.addPlotCompareTabBtn) {
+      dom.addPlotCompareTabBtn.addEventListener("click", function () {
+        addBuiltInToolTab("plotCompare");
       });
     }
 

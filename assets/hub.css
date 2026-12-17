@@ -857,6 +857,10 @@ button {
   background-color: var(--accent-soft);
 }
 
+.tool-tab-card:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .tool-tab-icon {
   display: inline-flex;
   align-items: center;
