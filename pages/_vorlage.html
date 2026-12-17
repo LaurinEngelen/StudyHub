@@ -387,7 +387,7 @@
       <!-- Abschnitt 1: Einstieg & Callouts -->
       <section class="card" id="sec-start">
         <h1>Vorlage für neue Lernseiten</h1>
-        <p>Diese Datei funktioniert sowohl im Lernhub-Framework als auch direkt per Doppelklick. Alle Elemente mit <code>data-persist="..."</code> speichern ihren Zustand automatisch.</p>
+        <p>Diese Datei funktioniert sowohl im StudyHub-Framework als auch direkt per Doppelklick. Alle Elemente mit <code>data-persist="..."</code> speichern ihren Zustand automatisch.</p>
 
         <div class="callout callout-info">
           <strong>Alltagsbeispiel / Merke</strong>
@@ -428,7 +428,7 @@
         <h2>Selbsttest &amp; Notizen</h2>
         <details class="check-box" data-persist="demo_check_1">
           <summary>Kurz-Check: Warum nutzt diese Vorlage <code>data-persist</code>?</summary>
-          <p>Damit Eingaben, Reglerstände und geöffnete Selbsttests im Lernhub automatisch gespeichert bleiben.</p>
+          <p>Damit Eingaben, Reglerstände und geöffnete Selbsttests im StudyHub automatisch gespeichert bleiben.</p>
         </details>
         <textarea data-persist="notizen" rows="5" placeholder="Hier Notizen eintragen – werden automatisch gespeichert ..."></textarea>
       </section>
@@ -439,12 +439,12 @@
   <div class="toc-backdrop" id="toc-backdrop"></div>
 
   <script>
-    /* lernhub:bridge */
+    /* studyhub:bridge */
     (function (global) {
       "use strict";
 
       var isEmbedded = global.parent && global.parent !== global;
-      var standaloneKey = "lernhub-standalone::" + (global.location.pathname || "page").toLowerCase();
+      var standaloneKey = "studyhub-standalone::" + (global.location.pathname || "page").toLowerCase();
       var state = {};
       var isReady = false;
       var readyCallbacks = [];
@@ -563,7 +563,7 @@
             var patch = {};
             patch[key] = value;
             try {
-              global.parent.postMessage({ channel: "lernhub", type: "state:patch", patch: patch }, "*");
+              global.parent.postMessage({ channel: "studyhub", type: "state:patch", patch: patch }, "*");
             } catch (_err) {}
           } else {
             writeStandaloneState(state);
@@ -577,7 +577,7 @@
           applyPersistedDom();
           if (isEmbedded) {
             try {
-              global.parent.postMessage({ channel: "lernhub", type: "state:set", state: state }, "*");
+              global.parent.postMessage({ channel: "studyhub", type: "state:set", state: state }, "*");
             } catch (_err) {}
           } else {
             writeStandaloneState(state);
@@ -586,7 +586,7 @@
         suggestTitle: function (title) {
           if (!isEmbedded || typeof title !== "string") return;
           try {
-            global.parent.postMessage({ channel: "lernhub", type: "title:suggest", title: title }, "*");
+            global.parent.postMessage({ channel: "studyhub", type: "title:suggest", title: title }, "*");
           } catch (_err) {}
         },
         onThemeChange: function (cb) {
@@ -596,12 +596,13 @@
         }
       };
 
+      global.StudyHub = api;
       global.Lernhub = api;
       bindAutoPersist();
 
       global.addEventListener("message", function (event) {
         var msg = event && event.data;
-        if (!msg || msg.channel !== "lernhub") {
+        if (!msg || (msg.channel !== "studyhub" && msg.channel !== "lernhub")) {
           return;
         }
         if (msg.type === "init") {
@@ -614,7 +615,7 @@
       function boot() {
         if (isEmbedded) {
           try {
-            global.parent.postMessage({ channel: "lernhub", type: "ready" }, "*");
+            global.parent.postMessage({ channel: "studyhub", type: "ready" }, "*");
           } catch (_err) {}
           fallbackTimer = setTimeout(function () {
             if (!isReady) {
@@ -695,8 +696,9 @@
         expEl.textContent = "Was passiert gerade? Der Balken steht bei " + v + " % der Gesamtbreite.";
       }
       slider.addEventListener("input", update);
-      if (window.Lernhub && typeof window.Lernhub.ready === "function") {
-        window.Lernhub.ready(update);
+      var hubApi = window.StudyHub || window.Lernhub;
+      if (hubApi && typeof hubApi.ready === "function") {
+        hubApi.ready(update);
       } else {
         update();
       }

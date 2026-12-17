@@ -1,6 +1,6 @@
-# Arbeitsanweisung für Agenten: Lern-HTMLs für den Lernhub erstellen
+# Arbeitsanweisung für Agenten: Lern-HTMLs für StudyHub erstellen
 
-Diese Datei ist die verbindliche Anleitung für KI-Agenten, die neue Lernseiten für dieses Lernhub-Projekt erstellen. Lies diese Anleitung **vor** dem Erstellen jeder neuen Lernseite vollständig und halte alle Vorgaben ein.
+Diese Datei ist die verbindliche Anleitung für KI-Agenten, die neue Lernseiten für dieses StudyHub-Projekt erstellen. Lies diese Anleitung **vor** dem Erstellen jeder neuen Lernseite vollständig und halte alle Vorgaben ein.
 
 ---
 
@@ -8,26 +8,26 @@ Diese Datei ist die verbindliche Anleitung für KI-Agenten, die neue Lernseiten 
 
 1. Lies zuerst [pages/_vorlage.html](pages/_vorlage.html) als technische Ausgangsbasis.
 2. Erstelle die neue Lernseite als **eine einzelne, komplett eigenständige HTML-Datei** im Unterordner `pages/` (z. B. `pages/<thema>.html`, Kleinbuchstaben, Bindestriche, ohne Leerzeichen oder Umlaute im Dateinamen).
-3. Setze einen klaren, kurzen `<title>` (dieser dient dem Lernhub automatisch als Vorschlag für den Tab-Namen).
+3. Setze einen klaren, kurzen `<title>` (dieser dient StudyHub automatisch als Vorschlag für den Tab-Namen).
 4. Optional, falls gewünscht oder beauftragt: Ergänze die neue Datei als einzeiligen Eintrag unter `tabs` in [hub.config.js](hub.config.js), damit sie beim nächsten Öffnen von [index.html](index.html) direkt als Tab erscheint.
 
 ---
 
-## 2. Technisches Format & Lernhub-Kompatibilität
+## 2. Technisches Format & StudyHub-Kompatibilität
 
-Jede Lernseite muss zu 100 % offline über `file://` (Doppelklick oder im `<iframe>` des Lernhubs) funktionieren:
+Jede Lernseite muss zu 100 % offline über `file://` (Doppelklick oder im `<iframe>` von StudyHub) funktionieren:
 
 - **Nur reines HTML, CSS und klassisches JavaScript** in einer einzigen `.html`-Datei.
 - **Verboten:**
   - Externe CDNs, externe Schriftarten, Icons oder Bibliotheken (`http://`, `https://`).
   - `<script type="module">` (funktioniert über `file://` oft nicht wegen CORS).
   - `fetch()` oder `XMLHttpRequest` auf lokale Dateien.
-- **Lernhub-Bridge einbinden:** Übernimm den gesamten `<script>`-Block mit dem Marker `/* lernhub:bridge */` aus [pages/_vorlage.html](pages/_vorlage.html) unverändert oder erweitere ihn nur kompatibel. Damit funktionieren Light/Dark-Sync und Zustandsspeicherung sowohl im Lernhub als auch standalone beim direkten Öffnen.
+- **StudyHub-Bridge einbinden:** Übernimm den gesamten `<script>`-Block mit dem Marker `/* studyhub:bridge */` aus [pages/_vorlage.html](pages/_vorlage.html) unverändert oder erweitere ihn nur kompatibel. Damit funktionieren Light/Dark-Sync und Zustandsspeicherung sowohl in StudyHub als auch standalone beim direkten Öffnen.
 - **Light- & Dark-Mode-Tokens nutzen:** Verwende die CSS-Variablen unter `:root` und `[data-theme="dark"]` aus [pages/_vorlage.html](pages/_vorlage.html), statt feste Farben hart zu codieren.
 - **Standard-Bausteine aus `_vorlage.html` (flexibel einsetzbar):** Für ein einheitliches Erscheinungsbild über alle Kurse hinweg bietet [pages/_vorlage.html](pages/_vorlage.html) fertige Farb-Tokens (`--accent`, `--ok`, `--warn`, `--danger` jeweils mit `-soft`) und CSS-Klassen (`.callout`, `.callout-info`, `.callout-warn`, `.callout-ok`, `.figure-box`, `.figure-caption`, `.controls-grid`, `.slider-row`, `.live-explain`, `details.check-box`, `.table-wrap`). Nutze diese als Standardbasis – **du musst dich aber nicht zu 100 % starr daran halten**, wenn für ein spezielles Thema ein eigenes Layout, ein individuelles interaktives Widget oder eine andere Visualisierung besser geeignet ist (solange Offline-Fähigkeit, Light/Dark-Mode, Zustandsspeicherung und der Überlappungs-Check eingehalten bleiben).
 - **Zustand konsequent speichern:**
   - Nutze `data-persist="<eindeutiger-key>"` für alle `<input>`-Felder (inkl. Schieberegler und Checkboxen), `<textarea>`, `<select>` und `<details>`.
-  - Nutze für komplexere Zustände (z. B. Quiz-Punkte, Lernkarten-Fortschritt, gewählte Filter) `Lernhub.ready(...)`, `Lernhub.get(key, fallback)`, `Lernhub.set(key, value)` und `Lernhub.setAll(obj)`.
+  - Nutze für komplexere Zustände (z. B. Quiz-Punkte, Lernkarten-Fortschritt, gewählte Filter) `StudyHub.ready(...)`, `StudyHub.get(key, fallback)`, `StudyHub.set(key, value)` und `StudyHub.setAll(obj)`. (Aus Kompatibilitätsgründen funktioniert auch der Alias `Lernhub`.)
 
 ---
 
@@ -60,7 +60,7 @@ Jede Lernseite muss zu 100 % offline über `file://` (Doppelklick oder im `<ifra
 
   <button type="button" class="toc-toggle" id="toc-toggle" aria-controls="toc-side" aria-expanded="false">☰ Inhalt</button>
   <div class="toc-backdrop" id="toc-backdrop"></div>
-  <!-- danach: Lernhub-Bridge und Seiten-Script -->
+  <!-- danach: StudyHub-Bridge und Seiten-Script -->
 </body>
 ```
 
@@ -256,7 +256,7 @@ Reine Textwände sind verboten. Jede Lernseite soll durch **anschauliche Grafike
     5. Einen **Zurücksetzen-Button** für die Standardwerte.
 - **Theme-Tauglichkeit aller Grafiken:**
   - In Inline-SVGs konsequent CSS-Variablen (`var(--text)`, `var(--text-secondary)`, `var(--accent)`, `var(--border)`, `var(--surface)`) verwenden, damit Light und Dark Mode sofort sauber aussehen.
-  - Bei `<canvas>`-Grafiken über `Lernhub.onThemeChange(...)` (bzw. Lesen der CSS-Variablen per `getComputedStyle(document.documentElement)`) beim Theme-Wechsel automatisch neu zeichnen.
+  - Bei `<canvas>`-Grafiken über `StudyHub.onThemeChange(...)` (bzw. Lesen der CSS-Variablen per `getComputedStyle(document.documentElement)`) beim Theme-Wechsel automatisch neu zeichnen.
 
 ---
 

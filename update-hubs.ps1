@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Synchronisiert Framework-Dateien aus diesem Master-Lernhub in alle Kurs-Lernhubs.
+    Synchronisiert Framework-Dateien aus diesem Master-StudyHub in alle Kurs-StudyHubs.
 .DESCRIPTION
     Findet alle Ordner mit einer hub.config.js unter den angegebenen Suchpfaden,
     vergleicht nur die Framework-Dateien per SHA-256-Hash und kopiert ausschließlich
@@ -30,7 +30,7 @@ $FrameworkFiles = @(
 )
 
 Write-Host ""
-Write-Host "=== Lernhub Framework-Update ===" -ForegroundColor Cyan
+Write-Host "=== StudyHub Framework-Update ===" -ForegroundColor Cyan
 Write-Host "Master-Ordner: $MasterRoot"
 
 # 1. Master-Dateien prüfen und Hashes berechnen
@@ -44,7 +44,7 @@ foreach ($relPath in $FrameworkFiles) {
     $MasterHashes[$relPath] = (Get-FileHash -LiteralPath $fullMaster -Algorithm SHA256).Hash
 }
 
-# 2. Ziel-Lernhubs über hub.config.js suchen (Master selbst überspringen)
+# 2. Ziel-StudyHubs über hub.config.js suchen (Master selbst überspringen)
 $HubDirs = New-Object System.Collections.Generic.List[string]
 $Seen = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
 $Seen.Add($MasterRoot) | Out-Null
@@ -64,14 +64,14 @@ foreach ($root in $SearchRoots) {
 }
 
 if ($HubDirs.Count -eq 0) {
-    Write-Host "Keine Ziel-Lernhubs unter den Suchpfaden gefunden." -ForegroundColor Yellow
+    Write-Host "Keine Ziel-StudyHubs unter den Suchpfaden gefunden." -ForegroundColor Yellow
     exit 0
 }
 
-Write-Host ("Gefundene Kurs-Lernhubs: " + $HubDirs.Count)
+Write-Host ("Gefundene Kurs-StudyHubs: " + $HubDirs.Count)
 Write-Host ""
 
-# 3. Änderungen pro Lernhub ermitteln
+# 3. Änderungen pro StudyHub ermitteln
 $PendingByHub = @()
 $TotalPendingFiles = 0
 
@@ -114,17 +114,17 @@ foreach ($hubDir in $HubDirs) {
 Write-Host ""
 
 if ($TotalPendingFiles -eq 0) {
-    Write-Host "Alle Lernhubs sind bereits auf dem neuesten Stand." -ForegroundColor Green
+    Write-Host "Alle StudyHubs sind bereits auf dem neuesten Stand." -ForegroundColor Green
     exit 0
 }
 
 if ($DryRun) {
-    Write-Host ("DryRun aktiv: {0} Datei(en) in {1} Lernhub(s) würden aktualisiert. Es wurde nichts geändert." -f $TotalPendingFiles, $PendingByHub.Count) -ForegroundColor Cyan
+    Write-Host ("DryRun aktiv: {0} Datei(en) in {1} StudyHub(s) würden aktualisiert. Es wurde nichts geändert." -f $TotalPendingFiles, $PendingByHub.Count) -ForegroundColor Cyan
     exit 0
 }
 
 if (-not $Force) {
-    $answer = Read-Host "Änderungen in die oben genannten Lernhubs kopieren? (J/N)"
+    $answer = Read-Host "Änderungen in die oben genannten StudyHubs kopieren? (J/N)"
     if ($answer -notmatch '^(j|ja|y|yes)$') {
         Write-Host "Abgebrochen. Es wurden keine Dateien verändert." -ForegroundColor Yellow
         exit 0
@@ -147,5 +147,5 @@ foreach ($item in $PendingByHub) {
 }
 
 Write-Host ""
-Write-Host ("Fertig: {0} Datei(en) in {1} Lernhub(s) aktualisiert." -f $CopiedCount, $PendingByHub.Count) -ForegroundColor Green
+Write-Host ("Fertig: {0} Datei(en) in {1} StudyHub(s) aktualisiert." -f $CopiedCount, $PendingByHub.Count) -ForegroundColor Green
 exit 0

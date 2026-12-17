@@ -1,6 +1,6 @@
 /**
- * Lernhub Storage Layer
- * ---------------------
+ * StudyHub Storage Layer
+ * ----------------------
  * Verwaltet Metadaten (Hub-Name, Theme, Tab-Reihenfolge, Umbenennungen,
  * benutzerdefinierte Tabs), den persistenten Zustand jeder Lernseite sowie
  * importierte HTML-Dateien in IndexedDB (mit localStorage-Fallback).
@@ -10,17 +10,19 @@
 (function (global) {
   "use strict";
 
-  var DB_NAME = "LernhubFilesDB";
+  var DB_NAME = "StudyHubFilesDB";
+  var LEGACY_DB_NAME = "LernhubFilesDB";
   var DB_VERSION = 1;
   var STORE_FILES = "files";
   var STORE_STATES = "states";
   var dbPromise = null;
+  var legacyDbPromise = null;
 
-  function computeHubKey(config) {
+  function computeHubKeyWithPrefix(config, prefix) {
     if (config && typeof config.hubId === "string") {
       var trimmed = config.hubId.trim();
       if (trimmed && trimmed.toLowerCase() !== "auto") {
-        return "lernhub::id::" + trimmed;
+        return prefix + "::id::" + trimmed;
       }
     }
 
@@ -35,7 +37,17 @@
     if (!dir) {
       dir = "default";
     }
-    return "lernhub::path::" + dir;
+    return prefix + "::path::" + dir;
+  }
+
+  function computeHubKey(config) {
+    return computeHubKeyWithPrefix(config, "studyhub");
+  }
+
+  function toLegacyKey(key) {
+    return typeof key === "string" && key.indexOf("studyhub::") === 0
+      ? "lernhub::" + key.slice("studyhub::".length)
+      : null;
   }
 
   function safeJsonParse(raw, fallback) {
@@ -52,7 +64,7 @@
   function getDefaultMeta(config) {
     return {
       version: 1,
-      hubTitle: (config && config.title) || "Mein Lernhub",
+      hubTitle: (config && config.title) || "Mein StudyHub",
       theme: null,
       activeTabId: null,
       tabOrder: [],
@@ -76,7 +88,14 @@
   function loadMeta(hubKey, config) {
     var base = getDefaultMeta(config);
     try {
-      var parsed = safeJsonParse(global.localStorage.getItem(metaKey(hubKey)), null);
+      var raw = global.localStorage.getItem(metaKey(hubKey));
+      if (!raw) {
+        var legacyHub = toLegacyKey(hubKey);
+        if (legacyHub) {
+          raw = global.localStorage.getItem(metaKey(legacyHub));
+        }
+      }
+      var parsed = safeJsonParse(raw, null);
       if (!parsed || typeof parsed !== "object") {
         return base;
       }
@@ -190,7 +209,14 @@
 
   function loadPageStateSync(hubKey, tabId) {
     try {
-      var parsed = safeJsonParse(global.localStorage.getItem(pageKey(hubKey, tabId)), null);
+      var raw = global.localStorage.getItem(pageKey(hubKey, tabId));
+      if (!raw) {
+        var legacyHub = toLegacyKey(hubKey);
+        if (legacyHub) {
+          raw = global.localStorage.getItem(pageKey(legacyHub, tabId));
+        }
+      }
+      var parsed = safeJsonParse(raw, null);
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
         return parsed;
       }
@@ -279,17 +305,85 @@
     });
   }
 
+  function openLegacyDb() {
+    if (legacyDbPromise) {
+      return legacyDbPromise;
+    }
+    legacyDbPromise = new Promise(function (resolve, reject) {
+      if (!global.indexedDB) {
+        reject(new Error("IndexedDB nicht verfügbar"));
+        return;
+      }
+      try {
+        var req = global.indexedDB.open(LEGACY_DB_NAME, DB_VERSION);
+        req.onupgradeneeded = function (event) {
+          var db = event.target.result;
+          if (!db.objectStoreNames.contains(STORE_FILES)) {
+            db.createObjectStore(STORE_FILES, { keyPath: "key" });
+          }
+          if (!db.objectStoreNames.contains(STORE_STATES)) {
+            db.createObjectStore(STORE_STATES, { keyPath: "key" });
+          }
+        };
+        req.onsuccess = function (event) {
+          resolve(event.target.result);
+        };
+        req.onerror = function () {
+          reject(req.error || new Error("Legacy IndexedDB konnte nicht geöffnet werden"));
+        };
+      } catch (err) {
+        reject(err);
+      }
+    });
+    return legacyDbPromise;
+  }
+
+  function idbLegacyGet(storeName, key) {
+    return openLegacyDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        if (!db.objectStoreNames.contains(storeName)) {
+          resolve(null);
+          return;
+        }
+        var tx = db.transaction(storeName, "readonly");
+        var store = tx.objectStore(storeName);
+        var req = store.get(key);
+        req.onsuccess = function () {
+          resolve(req.result || null);
+        };
+        req.onerror = function () {
+          reject(req.error);
+        };
+      });
+    });
+  }
+
   function getEmbeddedHtml(hubKey, tabId) {
     var compositeKey = hubKey + "::" + tabId;
+    var legacyHub = toLegacyKey(hubKey);
+    var legacyCompositeKey = legacyHub ? (legacyHub + "::" + tabId) : null;
     return idbGet(STORE_FILES, compositeKey)
       .then(function (record) {
         if (record && typeof record.html === "string") {
           return record;
         }
+        if (legacyCompositeKey) {
+          return idbLegacyGet(STORE_FILES, legacyCompositeKey).then(function (legacyRec) {
+            if (legacyRec && typeof legacyRec.html === "string") {
+              return legacyRec;
+            }
+            return safeJsonParse(global.localStorage.getItem(fileFallbackKey(hubKey, tabId)), null) ||
+              safeJsonParse(global.localStorage.getItem(fileFallbackKey(legacyHub, tabId)), null);
+          }).catch(function () {
+            return safeJsonParse(global.localStorage.getItem(fileFallbackKey(hubKey, tabId)), null) ||
+              safeJsonParse(global.localStorage.getItem(fileFallbackKey(legacyHub, tabId)), null);
+          });
+        }
         return safeJsonParse(global.localStorage.getItem(fileFallbackKey(hubKey, tabId)), null);
       })
       .catch(function () {
-        return safeJsonParse(global.localStorage.getItem(fileFallbackKey(hubKey, tabId)), null);
+        return safeJsonParse(global.localStorage.getItem(fileFallbackKey(hubKey, tabId)), null) ||
+          (legacyHub ? safeJsonParse(global.localStorage.getItem(fileFallbackKey(legacyHub, tabId)), null) : null);
       });
   }
 
@@ -438,7 +532,7 @@
 
     return Promise.all(tasks).then(function () {
       return {
-        format: "lernhub-backup",
+        format: "studyhub-backup",
         version: 1,
         exportedAt: new Date().toISOString(),
         hubKey: hubKey,
@@ -450,8 +544,8 @@
   }
 
   function importBackup(hubKey, data, config) {
-    if (!data || data.format !== "lernhub-backup" || !data.meta) {
-      return Promise.reject(new Error("Ungültiges Lernhub-Backup-Format."));
+    if (!data || (data.format !== "studyhub-backup" && data.format !== "lernhub-backup") || !data.meta) {
+      return Promise.reject(new Error("Ungültiges StudyHub-Backup-Format."));
     }
     var incomingMeta = Object.assign(getDefaultMeta(config), data.meta);
     saveMeta(hubKey, incomingMeta);
@@ -498,22 +592,22 @@
 
     var exportObj = {
       hubId: (config && config.hubId) || "auto",
-      title: hubTitle || "Mein Lernhub",
+      title: hubTitle || "Mein StudyHub",
       defaultTheme: (config && config.defaultTheme) || "auto",
       tabs: fileTabs
     };
 
     return [
       "/**",
-      " * Lernhub-Konfiguration (exportiert am " + new Date().toLocaleDateString("de-DE") + ")",
-      " * Lege diese Datei als hub.config.js in den Hauptordner deines Lernhubs.",
+      " * StudyHub-Konfiguration (exportiert am " + new Date().toLocaleDateString("de-DE") + ")",
+      " * Lege diese Datei als hub.config.js in den Hauptordner deines StudyHubs.",
       " */",
-      "window.LERNHUB_CONFIG = " + JSON.stringify(exportObj, null, 2) + ";",
+      "window.STUDYHUB_CONFIG = " + JSON.stringify(exportObj, null, 2) + ";",
       ""
     ].join("\n");
   }
 
-  global.LernhubStorage = {
+  var api = {
     computeHubKey: computeHubKey,
     loadMeta: loadMeta,
     saveMeta: saveMeta,
@@ -534,4 +628,7 @@
     resetAllStates: resetAllStates,
     generateConfigJs: generateConfigJs
   };
+
+  global.StudyHubStorage = api;
+  global.LernhubStorage = api;
 })(window);

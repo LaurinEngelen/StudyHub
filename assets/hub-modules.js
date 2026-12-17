@@ -1,6 +1,6 @@
 /**
- * Lernhub Module Registry
- * -----------------------
+ * StudyHub Module Registry
+ * ------------------------
  * Entkoppelt die Tab-Leiste vom Inhaltstyp eines Tabs.
  * Aktuell enthalten:
  *  - "html-file": Lädt eine lokale HTML-Datei per <iframe src="...">.
@@ -8,7 +8,7 @@
  *
  * Erweiterbarkeit:
  * Spätere interaktive Editoren (z. B. "mindmap", "diagram") können hier einfach
- * über LernhubModules.register({ type: "mindmap", label: "Mindmap", mount(ctx) { ... } })
+ * über StudyHubModules.register({ type: "mindmap", label: "Mindmap", mount(ctx) { ... } })
  * registriert werden, ohne dass der Kern-Hub umgebaut werden muss.
  */
 (function (global) {
@@ -18,13 +18,13 @@
 
   /**
    * Minimaler Fallback-Bridge-Code für beliebig importierte HTML-Dateien,
-   * die noch keine eigene Lernhub-Bridge enthalten.
+   * die noch keine eigene StudyHub-Bridge enthalten.
    * Synchronisiert data-theme und sichert Standard-Formularfelder.
    */
   function buildFallbackBridgeScript() {
     var code = [
       "(function () {",
-      "  if (window.Lernhub) return;",
+      "  if (window.StudyHub || window.Lernhub) return;",
       "  var state = {};",
       "  function getFieldKey(el, idx) {",
       "    if (el.dataset && el.dataset.persist) return el.dataset.persist;",
@@ -60,11 +60,11 @@
       "    else val = el.value;",
       "    state[key] = val;",
       "    var patch = {}; patch[key] = val;",
-      "    try { window.parent.postMessage({ channel: 'lernhub', type: 'state:patch', patch: patch }, '*'); } catch (_e) {}",
+      "    try { window.parent.postMessage({ channel: 'studyhub', type: 'state:patch', patch: patch }, '*'); } catch (_e) {}",
       "  }",
       "  window.addEventListener('message', function (e) {",
       "    var msg = e && e.data;",
-      "    if (!msg || msg.channel !== 'lernhub') return;",
+      "    if (!msg || (msg.channel !== 'studyhub' && msg.channel !== 'lernhub')) return;",
       "    if (msg.type === 'init') {",
       "      if (msg.theme) document.documentElement.setAttribute('data-theme', msg.theme);",
       "      applyState(msg.state);",
@@ -76,7 +76,7 @@
       "  document.addEventListener('change', function (e) { saveField(e.target); }, true);",
       "  document.addEventListener('toggle', function (e) { if (e.target && e.target.tagName === 'DETAILS') saveField(e.target); }, true);",
       "  function notifyReady() {",
-      "    try { window.parent.postMessage({ channel: 'lernhub', type: 'ready' }, '*'); } catch (_e) {}",
+      "    try { window.parent.postMessage({ channel: 'studyhub', type: 'ready' }, '*'); } catch (_e) {}",
       "  }",
       "  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', notifyReady);",
       "  else notifyReady();",
@@ -88,7 +88,7 @@
 
   function injectFallbackBridgeIfNeeded(html) {
     var source = String(html || "");
-    if (source.indexOf("lernhub:bridge") !== -1) {
+    if (source.indexOf("studyhub:bridge") !== -1 || source.indexOf("lernhub:bridge") !== -1) {
       return source;
     }
     var scriptTag = buildFallbackBridgeScript();
@@ -108,7 +108,7 @@
 
   function register(definition) {
     if (!definition || typeof definition.type !== "string" || typeof definition.mount !== "function") {
-      throw new Error("Ungültige Modul-Definition für LernhubModules.register");
+      throw new Error("Ungültige Modul-Definition für StudyHubModules.register");
     }
     registry[definition.type] = definition;
   }
@@ -140,14 +140,17 @@
       return {
         element: iframe,
         iframe: iframe,
-        setTheme: function (theme) {
+        setTheme: function (theme, channel) {
           try {
             if (iframe.contentWindow) {
-              iframe.contentWindow.postMessage({
-                channel: "lernhub",
-                type: "theme",
-                theme: theme
-              }, "*");
+              var channels = channel ? [channel] : ["studyhub", "lernhub"];
+              channels.forEach(function (ch) {
+                iframe.contentWindow.postMessage({
+                  channel: ch,
+                  type: "theme",
+                  theme: theme
+                }, "*");
+              });
             }
           } catch (_err) {
             // ignore
@@ -182,7 +185,7 @@
       ctx.container.appendChild(iframe);
 
       function loadEmbeddedContent() {
-        global.LernhubStorage.getEmbeddedHtml(ctx.hubKey, ctx.tab.id).then(function (record) {
+        (global.StudyHubStorage || global.LernhubStorage).getEmbeddedHtml(ctx.hubKey, ctx.tab.id).then(function (record) {
           if (destroyed) {
             return;
           }
@@ -205,14 +208,17 @@
       return {
         element: iframe,
         iframe: iframe,
-        setTheme: function (theme) {
+        setTheme: function (theme, channel) {
           try {
             if (iframe.contentWindow) {
-              iframe.contentWindow.postMessage({
-                channel: "lernhub",
-                type: "theme",
-                theme: theme
-              }, "*");
+              var channels = channel ? [channel] : ["studyhub", "lernhub"];
+              channels.forEach(function (ch) {
+                iframe.contentWindow.postMessage({
+                  channel: ch,
+                  type: "theme",
+                  theme: theme
+                }, "*");
+              });
             }
           } catch (_err) {
             // ignore
@@ -232,9 +238,12 @@
     }
   });
 
-  global.LernhubModules = {
+  var api = {
     register: register,
     get: get,
     list: list
   };
+
+  global.StudyHubModules = api;
+  global.LernhubModules = api;
 })(window);

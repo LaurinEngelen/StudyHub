@@ -1,16 +1,16 @@
 /**
- * Lernhub Core Controller
- * -----------------------
- * Steuert Header, umbenennbaren Hub-Titel, modulare Tabs (Tastatur,
+ * StudyHub Core Controller
+ * ------------------------
+ * Steuert Header, Hub-Titel, modulare Tabs (Tastatur,
  * Drag & Drop-Sortierung, Inline-Umbenennung, Kontextmenü), Theme-Sync,
  * postMessage-Bridge und Datei-Import / pages/-Scan.
  */
 (function (global) {
   "use strict";
 
-  var Storage = global.LernhubStorage;
-  var Modules = global.LernhubModules;
-  var Config = global.LERNHUB_CONFIG || {};
+  var Storage = global.StudyHubStorage || global.LernhubStorage;
+  var Modules = global.StudyHubModules || global.LernhubModules;
+  var Config = global.STUDYHUB_CONFIG || global.LERNHUB_CONFIG || {};
 
   var hubKey = Storage.computeHubKey(Config);
   var meta = Storage.loadMeta(hubKey, Config);
@@ -120,7 +120,7 @@
     Object.keys(mountedTabs).forEach(function (tabId) {
       var entry = mountedTabs[tabId];
       if (entry && entry.controller && typeof entry.controller.setTheme === "function") {
-        entry.controller.setTheme(normalized);
+        entry.controller.setTheme(normalized, entry.channel);
       }
     });
   }
@@ -130,7 +130,7 @@
      ======================================================================== */
 
   function renderHubTitle() {
-    var title = (meta.hubTitle || "Mein Lernhub").trim() || "Mein Lernhub";
+    var title = (meta.hubTitle || "Mein StudyHub").trim() || "Mein StudyHub";
     dom.hubTitleDisplay.textContent = title;
     dom.settingsHubTitleInput.value = title;
     document.title = title;
@@ -173,7 +173,7 @@
     return -1;
   }
 
-  function sendInitToFrame(tabId, iframe) {
+  function sendInitToFrame(tabId, iframe, preferredChannel) {
     if (!iframe || !iframe.contentWindow) {
       return;
     }
@@ -183,14 +183,17 @@
         if (!iframe.contentWindow) {
           return;
         }
-        iframe.contentWindow.postMessage({
-          channel: "lernhub",
-          type: "init",
-          tabId: tabId,
-          hubTitle: meta.hubTitle,
-          theme: getCurrentTheme(),
-          state: stateObj || {}
-        }, "*");
+        var channels = preferredChannel ? [preferredChannel] : ["studyhub", "lernhub"];
+        channels.forEach(function (ch) {
+          iframe.contentWindow.postMessage({
+            channel: ch,
+            type: "init",
+            tabId: tabId,
+            hubTitle: meta.hubTitle,
+            theme: getCurrentTheme(),
+            state: stateObj || {}
+          }, "*");
+        });
       } catch (_err) {
         // ignore cross-origin issues if any
       }
@@ -489,7 +492,7 @@
         item.classList.add("is-dragging");
         if (e.dataTransfer) {
           e.dataTransfer.effectAllowed = "move";
-          e.dataTransfer.setData("text/x-lernhub-tab", tab.id);
+          e.dataTransfer.setData("text/x-studyhub-tab", tab.id);
         }
       });
 
@@ -949,7 +952,7 @@
 
   function handleWindowMessage(event) {
     var msg = event && event.data;
-    if (!msg || msg.channel !== "lernhub") {
+    if (!msg || (msg.channel !== "studyhub" && msg.channel !== "lernhub")) {
       return;
     }
     var tabId = findTabIdByWindow(event.source);
@@ -957,9 +960,10 @@
       return;
     }
     var entry = mountedTabs[tabId];
+    entry.channel = msg.channel;
 
     if (msg.type === "ready") {
-      sendInitToFrame(tabId, entry.controller.iframe);
+      sendInitToFrame(tabId, entry.controller.iframe, msg.channel);
     } else if (msg.type === "state:set") {
       Storage.savePageState(hubKey, tabId, msg.state);
     } else if (msg.type === "state:patch") {
@@ -1115,7 +1119,7 @@
     // Settings Dialog
     dom.settingsBtn.addEventListener("click", function () {
       renderHiddenConfigTabs();
-      dom.settingsHubTitleInput.value = meta.hubTitle || "Mein Lernhub";
+      dom.settingsHubTitleInput.value = meta.hubTitle || "Mein StudyHub";
       dom.settingsDialog.showModal();
     });
     dom.closeSettingsDialogBtn.addEventListener("click", function () {
@@ -1141,7 +1145,7 @@
 
     dom.exportBackupBtn.addEventListener("click", function () {
       Storage.exportBackup(hubKey, Config).then(function (backup) {
-        var slug = Storage.slugify(meta.hubTitle || "lernhub");
+        var slug = Storage.slugify(meta.hubTitle || "studyhub");
         downloadTextFile(slug + "-backup.json", JSON.stringify(backup, null, 2), "application/json;charset=utf-8");
         showToast("Backup exportiert.");
       });
