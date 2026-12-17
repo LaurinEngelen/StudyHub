@@ -34,8 +34,17 @@
       </button>
     </nav>
 
-    <!-- Ganz rechts: Einstellungen & Light/Dark Toggle -->
+    <!-- Ganz rechts: Suche, Einstellungen & Light/Dark Toggle -->
     <div class="hub-actions">
+      <div id="hubSearchWrap" class="hub-search">
+        <svg class="hub-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <path d="m21 21-4.3-4.3"></path>
+        </svg>
+        <input id="hubSearchInput" class="hub-search-input" type="search" placeholder="Suchen…" aria-label="In allen Lernseiten suchen" autocomplete="off" spellcheck="false">
+        <button id="hubSearchClearBtn" class="hub-search-clear" type="button" aria-label="Suche leeren" title="Suche leeren" hidden>×</button>
+      </div>
+
       <button id="settingsBtn" class="icon-btn" type="button" aria-label="StudyHub-Einstellungen &amp; Sicherung" title="StudyHub-Einstellungen &amp; Sicherung">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="3"></circle>
@@ -78,7 +87,22 @@
         <p>Ziehe eine HTML-Datei direkt in dieses Fenster oder füge eine Seite aus deinem Kurs-Ordner hinzu.</p>
         <div class="btn-row" style="justify-content: center;">
           <button id="emptyAddTabBtn" class="btn btn-primary" type="button">Lernseite hinzufügen</button>
-          <button id="emptyRestoreBtn" class="btn" type="button" hidden>Ausgeblendete Tabs anzeigen</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="searchEmptyState" class="empty-state" hidden>
+      <div class="empty-state-card">
+        <div class="empty-state-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </svg>
+        </div>
+        <h2>Keine Treffer gefunden</h2>
+        <p id="searchEmptyText"></p>
+        <div class="btn-row" style="justify-content: center;">
+          <button id="clearSearchEmptyBtn" class="btn" type="button">Suche zurücksetzen</button>
         </div>
       </div>
     </div>
@@ -174,12 +198,6 @@
         </form>
       </section>
 
-      <section id="hiddenTabsSection" class="dialog-section" hidden>
-        <h3>Ausgeblendete Standard-Tabs</h3>
-        <p class="dialog-section-desc">Diese Tabs stammen aus <code>hub.config.js</code> und wurden im Hub ausgeblendet.</p>
-        <div id="hiddenTabsList" class="hidden-tabs-list"></div>
-      </section>
-
       <section class="dialog-section">
         <h3>Konfiguration &amp; Datensicherung</h3>
         <p class="dialog-section-desc">Sichere alle Lernstände und importierten Seiten als JSON oder lade eine aktualisierte <code>hub.config.js</code> für diesen Kurs-Ordner herunter.</p>
@@ -203,6 +221,7 @@
 
   <!-- Klassische Scripts in fester Reihenfolge (funktioniert direkt über file:// ohne Server) -->
   <script src="hub.config.js"></script>
+  <script src="pages/search-index.js"></script>
   <script src="assets/hub-storage.js"></script>
   <script src="assets/hub-modules.js"></script>
   <script src="assets/hub.js"></script>

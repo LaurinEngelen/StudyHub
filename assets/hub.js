@@ -21,6 +21,11 @@
   var draggedTabId = null;
   var scannedFolderCandidates = [];
   var globalDragDepth = 0;
+  var searchQuery = "";
+  var searchIndexByTabId = Object.create(null);
+  var searchSaveTimer = null;
+  var searchSwitchTimer = null;
+  var prebuiltSearchIndex = global.STUDYHUB_SEARCH_INDEX || {};
 
   var dom = {};
 
@@ -28,6 +33,9 @@
     dom.hubTitleDisplay = document.getElementById("hubTitleDisplay");
     dom.tabsList = document.getElementById("tabsList");
     dom.addTabBtn = document.getElementById("addTabBtn");
+    dom.hubSearchWrap = document.getElementById("hubSearchWrap");
+    dom.hubSearchInput = document.getElementById("hubSearchInput");
+    dom.hubSearchClearBtn = document.getElementById("hubSearchClearBtn");
     dom.settingsBtn = document.getElementById("settingsBtn");
     dom.themeToggleBtn = document.getElementById("themeToggleBtn");
     dom.themeIconSun = document.getElementById("themeIconSun");
@@ -35,7 +43,9 @@
     dom.stage = document.getElementById("stage");
     dom.emptyState = document.getElementById("emptyState");
     dom.emptyAddTabBtn = document.getElementById("emptyAddTabBtn");
-    dom.emptyRestoreBtn = document.getElementById("emptyRestoreBtn");
+    dom.searchEmptyState = document.getElementById("searchEmptyState");
+    dom.searchEmptyText = document.getElementById("searchEmptyText");
+    dom.clearSearchEmptyBtn = document.getElementById("clearSearchEmptyBtn");
     dom.dropOverlay = document.getElementById("dropOverlay");
     dom.tabContextMenu = document.getElementById("tabContextMenu");
     dom.addTabDialog = document.getElementById("addTabDialog");
@@ -54,8 +64,6 @@
     dom.closeSettingsDialogBtn = document.getElementById("closeSettingsDialogBtn");
     dom.settingsHubTitleForm = document.getElementById("settingsHubTitleForm");
     dom.settingsHubTitleInput = document.getElementById("settingsHubTitleInput");
-    dom.hiddenTabsSection = document.getElementById("hiddenTabsSection");
-    dom.hiddenTabsList = document.getElementById("hiddenTabsList");
     dom.downloadConfigBtn = document.getElementById("downloadConfigBtn");
     dom.exportBackupBtn = document.getElementById("exportBackupBtn");
     dom.importBackupBtn = document.getElementById("importBackupBtn");
@@ -286,6 +294,7 @@
       entry.panel.hidden = !isCurrent;
     });
 
+    dom.searchEmptyState.hidden = true;
     updateEmptyState();
     renderTabs();
 
@@ -298,11 +307,210 @@
   }
 
   function updateEmptyState() {
-    var isEmpty = resolvedTabs.length === 0;
-    dom.emptyState.hidden = !isEmpty;
-    if (isEmpty) {
-      var hiddenConfigTabs = Storage.getHiddenConfigTabs(Config, meta);
-      dom.emptyRestoreBtn.hidden = hiddenConfigTabs.length === 0;
+    dom.emptyState.hidden = resolvedTabs.length !== 0;
+  }
+
+  /* ========================================================================
+     Cross-Page Live Search & Index
+     ======================================================================== */
+
+  function normalizeRelPath(src) {
+    return String(src || "").replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
+  }
+
+  function extractPlainTextFromHtml(html) {
+    var raw = String(html || "");
+    if (!raw) {
+      return "";
+    }
+    try {
+      if (typeof DOMParser !== "undefined") {
+        var doc = new DOMParser().parseFromString(raw, "text/html");
+        var junk = doc.querySelectorAll("script, style, noscript");
+        for (var i = 0; i < junk.length; i++) {
+          if (junk[i].parentNode) {
+            junk[i].parentNode.removeChild(junk[i]);
+          }
+        }
+        var txt = (doc.body && doc.body.textContent) || (doc.documentElement && doc.documentElement.textContent) || "";
+        return txt.replace(/\s+/g, " ").trim();
+      }
+    } catch (_err) {
+      // Fallback below
+    }
+    return raw
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function scheduleSaveSearchCache() {
+    if (searchSaveTimer) {
+      clearTimeout(searchSaveTimer);
+    }
+    searchSaveTimer = setTimeout(function () {
+      searchSaveTimer = null;
+      Storage.saveSearchCache(hubKey, searchIndexByTabId);
+    }, 250);
+  }
+
+  function setSearchIndexText(tabId, text, persist) {
+    if (!tabId) {
+      return;
+    }
+    var normalized = String(text || "").replace(/\s+/g, " ").trim();
+    if (!normalized) {
+      return;
+    }
+    if (searchIndexByTabId[tabId] === normalized) {
+      return;
+    }
+    searchIndexByTabId[tabId] = normalized;
+    if (persist) {
+      scheduleSaveSearchCache();
+    }
+    if (searchQuery.trim()) {
+      applySearchFilter(false);
+    }
+  }
+
+  function hydrateSearchIndex() {
+    var normalizedPrebuilt = Object.create(null);
+    Object.keys(prebuiltSearchIndex).forEach(function (k) {
+      normalizedPrebuilt[normalizeRelPath(k)] = prebuiltSearchIndex[k];
+    });
+
+    resolvedTabs.forEach(function (tab) {
+      if (tab.src) {
+        var preText = normalizedPrebuilt[normalizeRelPath(tab.src)];
+        if (typeof preText === "string" && preText.trim()) {
+          searchIndexByTabId[tab.id] = preText.replace(/\s+/g, " ").trim();
+        }
+      }
+    });
+
+    Storage.loadSearchCache(hubKey).then(function (cached) {
+      if (cached && typeof cached === "object") {
+        Object.keys(cached).forEach(function (tabId) {
+          if (!searchIndexByTabId[tabId] && typeof cached[tabId] === "string" && cached[tabId].trim()) {
+            searchIndexByTabId[tabId] = cached[tabId];
+          }
+        });
+      }
+
+      resolvedTabs.forEach(function (tab) {
+        if (tab.type === "html-embedded" && !searchIndexByTabId[tab.id]) {
+          Storage.getEmbeddedHtml(hubKey, tab.id).then(function (record) {
+            if (record && typeof record.html === "string") {
+              setSearchIndexText(tab.id, extractPlainTextFromHtml(record.html), true);
+            }
+          });
+        }
+      });
+
+      if (searchQuery.trim()) {
+        applySearchFilter(false);
+      }
+    });
+  }
+
+  function getVisibleTabs() {
+    var trimmed = searchQuery.trim().toLowerCase();
+    if (!trimmed) {
+      return resolvedTabs;
+    }
+    var tokens = trimmed.split(/\s+/).filter(Boolean);
+    return resolvedTabs.filter(function (tab) {
+      var haystack = (
+        (tab.title || "") + " " +
+        (tab.src || tab.fileName || "") + " " +
+        (searchIndexByTabId[tab.id] || "")
+      ).toLowerCase();
+      for (var i = 0; i < tokens.length; i++) {
+        if (haystack.indexOf(tokens[i]) === -1) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }
+
+  function showOnlyActivePanelOrHideAll(showTabId) {
+    Object.keys(mountedTabs).forEach(function (id) {
+      var entry = mountedTabs[id];
+      var isCurrent = showTabId !== null && id === showTabId;
+      entry.panel.classList.toggle("is-active", isCurrent);
+      entry.panel.hidden = !isCurrent;
+    });
+  }
+
+  function applySearchFilter(allowAutoSwitch) {
+    if (allowAutoSwitch === undefined) {
+      allowAutoSwitch = true;
+    }
+    var hasQuery = searchQuery.length > 0;
+    var trimmed = searchQuery.trim();
+    dom.hubSearchWrap.classList.toggle("has-query", hasQuery);
+    dom.hubSearchClearBtn.hidden = !hasQuery;
+
+    if (searchSwitchTimer) {
+      clearTimeout(searchSwitchTimer);
+      searchSwitchTimer = null;
+    }
+
+    var visibleTabs = getVisibleTabs();
+    renderTabs();
+
+    if (resolvedTabs.length === 0) {
+      dom.searchEmptyState.hidden = true;
+      updateEmptyState();
+      return;
+    }
+
+    dom.emptyState.hidden = true;
+
+    if (trimmed && visibleTabs.length === 0) {
+      showOnlyActivePanelOrHideAll(null);
+      dom.searchEmptyText.textContent = "Keine Lernseite enthält „" + trimmed + "“.";
+      dom.searchEmptyState.hidden = false;
+      return;
+    }
+
+    dom.searchEmptyState.hidden = true;
+
+    var activeVisible = visibleTabs.some(function (t) { return t.id === activeTabId; });
+    if (activeVisible) {
+      showOnlyActivePanelOrHideAll(activeTabId);
+      return;
+    }
+
+    if (allowAutoSwitch && visibleTabs.length > 0) {
+      var firstId = visibleTabs[0].id;
+      if (mountedTabs[firstId]) {
+        activateTab(firstId, false);
+      } else {
+        searchSwitchTimer = setTimeout(function () {
+          searchSwitchTimer = null;
+          var currentVisible = getVisibleTabs();
+          if (currentVisible.length > 0 && !currentVisible.some(function (t) { return t.id === activeTabId; })) {
+            activateTab(currentVisible[0].id, false);
+          }
+        }, 120);
+      }
+    }
+  }
+
+  function clearSearch() {
+    if (!searchQuery && !dom.hubSearchInput.value) {
+      return;
+    }
+    searchQuery = "";
+    dom.hubSearchInput.value = "";
+    applySearchFilter(true);
+    if (activeTabId && findTabById(activeTabId)) {
+      activateTab(activeTabId, false);
     }
   }
 
@@ -407,14 +615,16 @@
 
   function renderTabs() {
     dom.tabsList.textContent = "";
+    var visibleTabs = getVisibleTabs();
+    var isFiltered = Boolean(searchQuery.trim());
 
-    resolvedTabs.forEach(function (tab, index) {
+    visibleTabs.forEach(function (tab, index) {
       var isActive = tab.id === activeTabId;
 
       var item = document.createElement("div");
       item.className = "tab-item" + (isActive ? " is-active" : "");
       item.dataset.tabId = tab.id;
-      item.draggable = true;
+      item.draggable = !isFiltered;
 
       var btn = document.createElement("button");
       btn.type = "button";
@@ -443,25 +653,25 @@
       btn.addEventListener("keydown", function (e) {
         if (e.key === "ArrowRight") {
           e.preventDefault();
-          var nextTab = resolvedTabs[(index + 1) % resolvedTabs.length];
+          var nextTab = visibleTabs[(index + 1) % visibleTabs.length];
           if (nextTab) {
             activateTab(nextTab.id, true);
           }
         } else if (e.key === "ArrowLeft") {
           e.preventDefault();
-          var prevTab = resolvedTabs[(index - 1 + resolvedTabs.length) % resolvedTabs.length];
+          var prevTab = visibleTabs[(index - 1 + visibleTabs.length) % visibleTabs.length];
           if (prevTab) {
             activateTab(prevTab.id, true);
           }
         } else if (e.key === "Home") {
           e.preventDefault();
-          if (resolvedTabs[0]) {
-            activateTab(resolvedTabs[0].id, true);
+          if (visibleTabs[0]) {
+            activateTab(visibleTabs[0].id, true);
           }
         } else if (e.key === "End") {
           e.preventDefault();
-          if (resolvedTabs.length > 0) {
-            activateTab(resolvedTabs[resolvedTabs.length - 1].id, true);
+          if (visibleTabs.length > 0) {
+            activateTab(visibleTabs[visibleTabs.length - 1].id, true);
           }
         } else if (e.key === "F2") {
           e.preventDefault();
@@ -604,6 +814,8 @@
     }
 
     meta.tabOrder = meta.tabOrder.filter(function (id) { return id !== tabId; });
+    delete searchIndexByTabId[tabId];
+    scheduleSaveSearchCache();
     persistMeta();
     syncResolvedTabs();
 
@@ -708,6 +920,7 @@
           meta.tabOrder.push(id);
         }
         lastAddedId = id;
+        setSearchIndexText(id, extractPlainTextFromHtml(html), true);
         return Storage.saveEmbeddedHtml(hubKey, id, html, file.name);
       });
     });
@@ -779,10 +992,20 @@
         } else if (rel.toLowerCase().indexOf("pages/") === 0) {
           relativeSrc = rel;
         }
+        var plainText = extractPlainTextFromHtml(html);
+        var already = Boolean(existingPaths[relativeSrc.toLowerCase()]);
+        if (already && plainText) {
+          resolvedTabs.forEach(function (t) {
+            if (t.src && normalizeRelPath(t.src) === normalizeRelPath(relativeSrc)) {
+              setSearchIndexText(t.id, plainText, true);
+            }
+          });
+        }
         return {
           src: relativeSrc,
           title: extractTitleFromHtml(html, file.name),
-          alreadyAdded: Boolean(existingPaths[relativeSrc.toLowerCase()])
+          plainText: plainText,
+          alreadyAdded: already
         };
       });
     })).then(function (items) {
@@ -865,6 +1088,9 @@
         type: "html-file",
         src: item.src
       });
+      if (item.plainText) {
+        setSearchIndexText(id, item.plainText, true);
+      }
       if (meta.tabOrder.length > 0) {
         meta.tabOrder.push(id);
       }
@@ -883,39 +1109,6 @@
   /* ========================================================================
      Settings, Backup & Export
      ======================================================================== */
-
-  function renderHiddenConfigTabs() {
-    var hidden = Storage.getHiddenConfigTabs(Config, meta);
-    dom.hiddenTabsSection.hidden = hidden.length === 0;
-    dom.hiddenTabsList.textContent = "";
-
-    hidden.forEach(function (tab) {
-      var row = document.createElement("div");
-      row.className = "hidden-tab-row";
-
-      var name = document.createElement("span");
-      name.textContent = tab.title || tab.id;
-
-      var restoreBtn = document.createElement("button");
-      restoreBtn.type = "button";
-      restoreBtn.className = "btn";
-      restoreBtn.textContent = "Wiederherstellen";
-      restoreBtn.addEventListener("click", function () {
-        if (meta.tabOverrides[tab.id]) {
-          delete meta.tabOverrides[tab.id].hidden;
-        }
-        persistMeta();
-        syncResolvedTabs();
-        renderHiddenConfigTabs();
-        activateTab(tab.id, false);
-        showToast("Tab „" + (tab.title || tab.id) + "“ wiederhergestellt.");
-      });
-
-      row.appendChild(name);
-      row.appendChild(restoreBtn);
-      dom.hiddenTabsList.appendChild(row);
-    });
-  }
 
   function downloadTextFile(filename, content, mimeType) {
     var blob = new Blob([content], { type: mimeType || "text/plain;charset=utf-8" });
@@ -964,6 +1157,8 @@
 
     if (msg.type === "ready") {
       sendInitToFrame(tabId, entry.controller.iframe, msg.channel);
+    } else if (msg.type === "search:index" && typeof msg.text === "string") {
+      setSearchIndexText(tabId, msg.text, true);
     } else if (msg.type === "state:set") {
       Storage.savePageState(hubKey, tabId, msg.state);
     } else if (msg.type === "state:patch") {
@@ -1052,6 +1247,37 @@
       applyTheme(nextTheme, true);
     });
 
+    // Live Search
+    dom.hubSearchInput.addEventListener("input", function () {
+      searchQuery = dom.hubSearchInput.value;
+      applySearchFilter(true);
+    });
+    dom.hubSearchInput.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") {
+        if (searchQuery) {
+          e.preventDefault();
+          clearSearch();
+        } else {
+          dom.hubSearchInput.blur();
+        }
+      }
+    });
+    dom.hubSearchClearBtn.addEventListener("click", function () {
+      clearSearch();
+      dom.hubSearchInput.focus();
+    });
+    dom.clearSearchEmptyBtn.addEventListener("click", function () {
+      clearSearch();
+      dom.hubSearchInput.focus();
+    });
+    document.addEventListener("keydown", function (e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        dom.hubSearchInput.focus();
+        dom.hubSearchInput.select();
+      }
+    });
+
     // Horizontal wheel scrolling on tab bar
     dom.tabsList.addEventListener("wheel", function (e) {
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
@@ -1118,7 +1344,6 @@
 
     // Settings Dialog
     dom.settingsBtn.addEventListener("click", function () {
-      renderHiddenConfigTabs();
       dom.settingsHubTitleInput.value = meta.hubTitle || "Mein StudyHub";
       dom.settingsDialog.showModal();
     });
@@ -1130,11 +1355,6 @@
       if (setHubTitle(dom.settingsHubTitleInput.value)) {
         showToast("Hub-Name gespeichert.");
       }
-    });
-
-    dom.emptyRestoreBtn.addEventListener("click", function () {
-      renderHiddenConfigTabs();
-      dom.settingsDialog.showModal();
     });
 
     dom.downloadConfigBtn.addEventListener("click", function () {
@@ -1168,10 +1388,11 @@
         meta = newMeta;
         Object.keys(mountedTabs).forEach(unmountTab);
         syncResolvedTabs();
+        searchIndexByTabId = Object.create(null);
+        hydrateSearchIndex();
         renderHubTitle();
         applyTheme(getInitialTheme(), false);
         activateTab(meta.activeTabId || (resolvedTabs[0] && resolvedTabs[0].id) || null, false);
-        renderHiddenConfigTabs();
         showToast("Backup erfolgreich wiederhergestellt.");
       }).catch(function (err) {
         showToast("Backup konnte nicht geladen werden: " + (err && err.message ? err.message : "Ungültige Datei"), true);
@@ -1234,6 +1455,7 @@
   function init() {
     cacheDom();
     syncResolvedTabs();
+    hydrateSearchIndex();
     renderHubTitle();
     applyTheme(getInitialTheme(), false);
     bindEvents();

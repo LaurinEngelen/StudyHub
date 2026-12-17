@@ -44,6 +44,42 @@ foreach ($relPath in $FrameworkFiles) {
     $MasterHashes[$relPath] = (Get-FileHash -LiteralPath $fullMaster -Algorithm SHA256).Hash
 }
 
+function Get-Utf8Sha256Hex {
+    param([string]$Text)
+    $bytes = [System.Text.UTF8Encoding]::new($false).GetBytes($Text)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $hashBytes = $sha.ComputeHash($bytes)
+        return ([System.BitConverter]::ToString($hashBytes) -replace '-', '').ToUpperInvariant()
+    } finally {
+        $sha.Dispose()
+    }
+}
+
+function Build-StudyHubSearchIndexJs {
+    param([string]$HubDir)
+    $pagesDir = Join-Path $HubDir 'pages'
+    $indexMap = [ordered]@{}
+    if (Test-Path -LiteralPath $pagesDir -PathType Container) {
+        $htmlFiles = Get-ChildItem -LiteralPath $pagesDir -Recurse -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Extension -match '^\.html?$' -and $_.Name -notmatch '^_' } |
+            Sort-Object FullName
+        foreach ($file in $htmlFiles) {
+            $rel = ($file.FullName.Substring($HubDir.Length).TrimStart('\', '/') -replace '\\', '/').ToLowerInvariant()
+            $raw = [System.IO.File]::ReadAllText($file.FullName, [System.Text.UTF8Encoding]::new($false))
+            $noScripts = [regex]::Replace($raw, '<(script|style|noscript)\b[^>]*>[\s\S]*?</\1>', ' ', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+            $noTags = [regex]::Replace($noScripts, '<[^>]+>', ' ')
+            $decoded = [System.Net.WebUtility]::HtmlDecode($noTags)
+            $clean = ([regex]::Replace($decoded, '\s+', ' ')).Trim()
+            if ($clean) {
+                $indexMap[$rel] = $clean
+            }
+        }
+    }
+    $json = if ($indexMap.Count -eq 0) { '{}' } else { $indexMap | ConvertTo-Json -Depth 2 -Compress }
+    return "// Automatisch gepflegter Offline-Suchindex fuer Seiten in pages/`nwindow.STUDYHUB_SEARCH_INDEX = $json;`n"
+}
+
 # 2. Ziel-StudyHubs über hub.config.js suchen (Master selbst überspringen)
 $HubDirs = New-Object System.Collections.Generic.List[string]
 $Seen = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
@@ -95,6 +131,27 @@ foreach ($hubDir in $HubDirs) {
         }
     }
 
+    $generatedSearchJs = Build-StudyHubSearchIndexJs -HubDir $hubDir
+    $searchRelPath = 'pages\search-index.js'
+    $searchTargetPath = Join-Path $hubDir $searchRelPath
+    if (-not (Test-Path -LiteralPath $searchTargetPath -PathType Leaf)) {
+        $changes += [PSCustomObject]@{
+            RelPath       = $searchRelPath
+            Status        = 'NEU'
+            InlineContent = $generatedSearchJs
+        }
+    } else {
+        $existingSearchHash = (Get-FileHash -LiteralPath $searchTargetPath -Algorithm SHA256).Hash
+        $newSearchHash = Get-Utf8Sha256Hex -Text $generatedSearchJs
+        if ($existingSearchHash -ne $newSearchHash) {
+            $changes += [PSCustomObject]@{
+                RelPath       = $searchRelPath
+                Status        = 'GEÄNDERT'
+                InlineContent = $generatedSearchJs
+            }
+        }
+    }
+
     if ($changes.Count -eq 0) {
         Write-Host "[OK] $hubDir" -ForegroundColor Green
         Write-Host "     Bereits aktuell."
@@ -135,13 +192,17 @@ if (-not $Force) {
 $CopiedCount = 0
 foreach ($item in $PendingByHub) {
     foreach ($c in $item.Changes) {
-        $src = Join-Path $MasterRoot $c.RelPath
         $dst = Join-Path $item.HubDir $c.RelPath
         $dstParent = Split-Path -Path $dst -Parent
         if (-not (Test-Path -LiteralPath $dstParent -PathType Container)) {
             New-Item -ItemType Directory -Path $dstParent -Force | Out-Null
         }
-        Copy-Item -LiteralPath $src -Destination $dst -Force
+        if ($null -ne $c.InlineContent) {
+            [System.IO.File]::WriteAllText($dst, $c.InlineContent, [System.Text.UTF8Encoding]::new($false))
+        } else {
+            $src = Join-Path $MasterRoot $c.RelPath
+            Copy-Item -LiteralPath $src -Destination $dst -Force
+        }
         $CopiedCount++
     }
 }

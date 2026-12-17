@@ -335,12 +335,80 @@ button {
   color: var(--accent);
 }
 
-/* Far Right Controls */
+/* Far Right Controls & Expanding Live Search */
 .hub-actions {
   display: flex;
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
+}
+
+.hub-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: 136px;
+  height: 28px;
+  padding: 0 7px;
+  margin-right: 2px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-surface-muted);
+  transition: width 0.2s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.hub-search:focus-within,
+.hub-search.has-query {
+  width: 240px;
+  border-color: var(--accent);
+  background-color: var(--bg-surface);
+}
+
+.hub-search-icon {
+  color: var(--text-muted);
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.hub-search-input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-size: 13px;
+  color: var(--text-primary);
+  outline: none;
+}
+
+.hub-search-input::placeholder {
+  color: var(--text-muted);
+}
+
+.hub-search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.hub-search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.hub-search-clear:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 .icon-btn {
@@ -747,23 +815,6 @@ button {
   flex-shrink: 0;
 }
 
-.hidden-tabs-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.hidden-tab-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  background-color: var(--bg-surface);
-}
-
 /* ==========================================================================
    Toast Notifications
    ========================================================================== */
@@ -811,6 +862,15 @@ button {
    ========================================================================== */
 
 @media (max-width: 768px) {
+  .hub-search {
+    width: 110px;
+  }
+
+  .hub-search:focus-within,
+  .hub-search.has-query {
+    width: 180px;
+  }
+
   .add-tab-label {
     display: none;
   }
@@ -828,6 +888,15 @@ button {
 
   .hub-logo {
     display: none;
+  }
+
+  .hub-search {
+    width: 90px;
+  }
+
+  .hub-search:focus-within,
+  .hub-search.has-query {
+    width: 150px;
   }
 
   .tab-item {

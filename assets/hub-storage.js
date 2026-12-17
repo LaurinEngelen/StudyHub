@@ -629,6 +629,43 @@
     ].join("\n");
   }
 
+  function searchCacheKey(hubKey) {
+    return hubKey + "::searchIndex";
+  }
+
+  function loadSearchCache(hubKey) {
+    var key = searchCacheKey(hubKey);
+    return idbGet(STORE_STATES, key)
+      .then(function (record) {
+        if (record && record.state && typeof record.state === "object" && !Array.isArray(record.state)) {
+          return record.state;
+        }
+        var fallback = safeJsonParse(global.localStorage.getItem(key), null);
+        return fallback && typeof fallback === "object" && !Array.isArray(fallback) ? fallback : {};
+      })
+      .catch(function () {
+        var fallback = safeJsonParse(global.localStorage.getItem(key), null);
+        return fallback && typeof fallback === "object" && !Array.isArray(fallback) ? fallback : {};
+      });
+  }
+
+  function saveSearchCache(hubKey, map) {
+    var key = searchCacheKey(hubKey);
+    var cleanMap = map && typeof map === "object" && !Array.isArray(map) ? Object.assign({}, map) : {};
+    return idbPut(STORE_STATES, {
+      key: key,
+      state: cleanMap,
+      updatedAt: Date.now()
+    }).catch(function () {
+      try {
+        global.localStorage.setItem(key, JSON.stringify(cleanMap));
+        return true;
+      } catch (_err) {
+        return false;
+      }
+    });
+  }
+
   var api = {
     computeHubKey: computeHubKey,
     loadMeta: loadMeta,
@@ -648,7 +685,9 @@
     exportBackup: exportBackup,
     importBackup: importBackup,
     resetAllStates: resetAllStates,
-    generateConfigJs: generateConfigJs
+    generateConfigJs: generateConfigJs,
+    loadSearchCache: loadSearchCache,
+    saveSearchCache: saveSearchCache
   };
 
   global.StudyHubStorage = api;

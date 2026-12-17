@@ -612,11 +612,31 @@
         }
       });
 
+      function sendSearchIndex() {
+        if (!isEmbedded || !document.body) {
+          return;
+        }
+        try {
+          var clone = document.body.cloneNode(true);
+          var junk = clone.querySelectorAll("script, style, noscript");
+          for (var i = 0; i < junk.length; i++) {
+            if (junk[i].parentNode) {
+              junk[i].parentNode.removeChild(junk[i]);
+            }
+          }
+          var txt = (clone.textContent || "").replace(/\s+/g, " ").trim();
+          if (txt) {
+            global.parent.postMessage({ channel: "studyhub", type: "search:index", text: txt }, "*");
+          }
+        } catch (_err) {}
+      }
+
       function boot() {
         if (isEmbedded) {
           try {
             global.parent.postMessage({ channel: "studyhub", type: "ready" }, "*");
           } catch (_err) {}
+          sendSearchIndex();
           fallbackTimer = setTimeout(function () {
             if (!isReady) {
               var sysDark = global.matchMedia && global.matchMedia("(prefers-color-scheme: dark)").matches;
