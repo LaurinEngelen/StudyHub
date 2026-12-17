@@ -25,6 +25,8 @@
   var searchIndexByTabId = Object.create(null);
   var searchSaveTimer = null;
   var searchSwitchTimer = null;
+  var searchHighlightTimer = null;
+  var activeSearchMatches = { count: 0, index: -1 };
   var prebuiltSearchIndex = global.STUDYHUB_SEARCH_INDEX || {};
 
   var dom = {};
@@ -35,6 +37,9 @@
     dom.addTabBtn = document.getElementById("addTabBtn");
     dom.hubSearchWrap = document.getElementById("hubSearchWrap");
     dom.hubSearchInput = document.getElementById("hubSearchInput");
+    dom.hubSearchCount = document.getElementById("hubSearchCount");
+    dom.hubSearchPrevBtn = document.getElementById("hubSearchPrevBtn");
+    dom.hubSearchNextBtn = document.getElementById("hubSearchNextBtn");
     dom.hubSearchClearBtn = document.getElementById("hubSearchClearBtn");
     dom.settingsBtn = document.getElementById("settingsBtn");
     dom.themeToggleBtn = document.getElementById("themeToggleBtn");
@@ -201,6 +206,13 @@
             theme: getCurrentTheme(),
             state: stateObj || {}
           }, "*");
+          if (tabId === activeTabId && searchQuery.trim()) {
+            iframe.contentWindow.postMessage({
+              channel: ch,
+              type: "search:highlight",
+              query: searchQuery
+            }, "*");
+          }
         });
       } catch (_err) {
         // ignore cross-origin issues if any
@@ -285,6 +297,7 @@
     meta.activeTabId = tab.id;
     persistMeta();
 
+    var wasAlreadyMounted = Boolean(mountedTabs[tab.id]);
     mountTab(tab);
 
     Object.keys(mountedTabs).forEach(function (id) {
@@ -297,6 +310,18 @@
     dom.searchEmptyState.hidden = true;
     updateEmptyState();
     renderTabs();
+
+    if (searchQuery.trim()) {
+      if (wasAlreadyMounted) {
+        sendHighlightToTab(tab.id, searchQuery);
+      } else {
+        activeSearchMatches = { count: 0, index: -1 };
+        renderSearchMatchUi();
+      }
+    } else {
+      activeSearchMatches = { count: 0, index: -1 };
+      renderSearchMatchUi();
+    }
 
     if (focusTabButton) {
       var btn = document.getElementById("tab-btn-" + tab.id);
@@ -446,6 +471,77 @@
     });
   }
 
+  function renderSearchMatchUi() {
+    var hasQuery = Boolean(searchQuery.trim());
+    var count = activeSearchMatches.count || 0;
+    var idx = activeSearchMatches.index;
+    if (!hasQuery || count <= 0) {
+      dom.hubSearchCount.hidden = true;
+      dom.hubSearchPrevBtn.hidden = true;
+      dom.hubSearchNextBtn.hidden = true;
+      return;
+    }
+    dom.hubSearchCount.textContent = ((idx >= 0 ? idx : 0) + 1) + "/" + count;
+    dom.hubSearchCount.hidden = false;
+    dom.hubSearchPrevBtn.hidden = count <= 1;
+    dom.hubSearchNextBtn.hidden = count <= 1;
+  }
+
+  function postToFrame(entry, payload) {
+    if (!entry || !entry.controller || !entry.controller.iframe || !entry.controller.iframe.contentWindow) {
+      return;
+    }
+    var win = entry.controller.iframe.contentWindow;
+    var channels = entry.channel ? [entry.channel] : ["studyhub", "lernhub"];
+    try {
+      channels.forEach(function (ch) {
+        win.postMessage(Object.assign({}, payload, { channel: ch }), "*");
+      });
+    } catch (_err) {
+      // ignore
+    }
+  }
+
+  function sendHighlightToTab(tabId, query) {
+    activeSearchMatches = { count: 0, index: -1 };
+    renderSearchMatchUi();
+    var entry = mountedTabs[tabId];
+    if (entry) {
+      postToFrame(entry, { type: "search:highlight", query: query || "" });
+    }
+  }
+
+  function scheduleHighlightActiveTab() {
+    if (searchHighlightTimer) {
+      clearTimeout(searchHighlightTimer);
+    }
+    searchHighlightTimer = setTimeout(function () {
+      searchHighlightTimer = null;
+      if (activeTabId && searchQuery.trim()) {
+        sendHighlightToTab(activeTabId, searchQuery);
+      }
+    }, 60);
+  }
+
+  function clearHighlightsInAllTabs() {
+    if (searchHighlightTimer) {
+      clearTimeout(searchHighlightTimer);
+      searchHighlightTimer = null;
+    }
+    activeSearchMatches = { count: 0, index: -1 };
+    renderSearchMatchUi();
+    Object.keys(mountedTabs).forEach(function (id) {
+      postToFrame(mountedTabs[id], { type: "search:highlight", query: "" });
+    });
+  }
+
+  function stepActiveSearchMatch(delta) {
+    if (!activeTabId || !searchQuery.trim() || !mountedTabs[activeTabId]) {
+      return;
+    }
+    postToFrame(mountedTabs[activeTabId], { type: "search:step", delta: delta });
+  }
+
   function applySearchFilter(allowAutoSwitch) {
     if (allowAutoSwitch === undefined) {
       allowAutoSwitch = true;
@@ -465,14 +561,25 @@
 
     if (resolvedTabs.length === 0) {
       dom.searchEmptyState.hidden = true;
+      clearHighlightsInAllTabs();
       updateEmptyState();
       return;
     }
 
     dom.emptyState.hidden = true;
 
-    if (trimmed && visibleTabs.length === 0) {
+    if (!trimmed) {
+      dom.searchEmptyState.hidden = true;
+      clearHighlightsInAllTabs();
+      if (activeTabId && findTabById(activeTabId)) {
+        showOnlyActivePanelOrHideAll(activeTabId);
+      }
+      return;
+    }
+
+    if (visibleTabs.length === 0) {
       showOnlyActivePanelOrHideAll(null);
+      clearHighlightsInAllTabs();
       dom.searchEmptyText.textContent = "Keine Lernseite enthält „" + trimmed + "“.";
       dom.searchEmptyState.hidden = false;
       return;
@@ -483,6 +590,7 @@
     var activeVisible = visibleTabs.some(function (t) { return t.id === activeTabId; });
     if (activeVisible) {
       showOnlyActivePanelOrHideAll(activeTabId);
+      scheduleHighlightActiveTab();
       return;
     }
 
@@ -491,6 +599,8 @@
       if (mountedTabs[firstId]) {
         activateTab(firstId, false);
       } else {
+        activeSearchMatches = { count: 0, index: -1 };
+        renderSearchMatchUi();
         searchSwitchTimer = setTimeout(function () {
           searchSwitchTimer = null;
           var currentVisible = getVisibleTabs();
@@ -1159,6 +1269,14 @@
       sendInitToFrame(tabId, entry.controller.iframe, msg.channel);
     } else if (msg.type === "search:index" && typeof msg.text === "string") {
       setSearchIndexText(tabId, msg.text, true);
+    } else if (msg.type === "search:matches") {
+      if (tabId === activeTabId) {
+        activeSearchMatches = {
+          count: typeof msg.count === "number" ? msg.count : 0,
+          index: typeof msg.index === "number" ? msg.index : -1
+        };
+        renderSearchMatchUi();
+      }
     } else if (msg.type === "state:set") {
       Storage.savePageState(hubKey, tabId, msg.state);
     } else if (msg.type === "state:patch") {
@@ -1253,7 +1371,10 @@
       applySearchFilter(true);
     });
     dom.hubSearchInput.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") {
+      if (e.key === "Enter" && searchQuery.trim()) {
+        e.preventDefault();
+        stepActiveSearchMatch(e.shiftKey ? -1 : 1);
+      } else if (e.key === "Escape") {
         if (searchQuery) {
           e.preventDefault();
           clearSearch();
@@ -1261,6 +1382,12 @@
           dom.hubSearchInput.blur();
         }
       }
+    });
+    dom.hubSearchPrevBtn.addEventListener("click", function () {
+      stepActiveSearchMatch(-1);
+    });
+    dom.hubSearchNextBtn.addEventListener("click", function () {
+      stepActiveSearchMatch(1);
     });
     dom.hubSearchClearBtn.addEventListener("click", function () {
       clearSearch();

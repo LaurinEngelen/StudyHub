@@ -600,6 +600,168 @@
       global.Lernhub = api;
       bindAutoPersist();
 
+      var searchHits = [];
+      var currentHitIdx = -1;
+
+      function ensureSearchStyle() {
+        if (document.getElementById("studyhub-search-style")) return;
+        var st = document.createElement("style");
+        st.id = "studyhub-search-style";
+        st.textContent =
+          "mark.studyhub-hit{background:#fde047;color:#1a1c1e;padding:0 2px;border-radius:3px;}" +
+          "mark.studyhub-hit.is-current{background:#fb923c;color:#111;outline:2px solid #ea580c;}" +
+          "[data-theme='dark'] mark.studyhub-hit{background:#854d0e;color:#fef9c3;}" +
+          "[data-theme='dark'] mark.studyhub-hit.is-current{background:#ea580c;color:#fff;outline:2px solid #fdba74;}";
+        (document.head || document.documentElement).appendChild(st);
+      }
+
+      function clearSearchHighlights() {
+        var marks = document.querySelectorAll("mark.studyhub-hit");
+        var parents = [];
+        for (var i = 0; i < marks.length; i++) {
+          var m = marks[i];
+          var p = m.parentNode;
+          if (!p) continue;
+          p.replaceChild(document.createTextNode(m.textContent || ""), m);
+          if (parents.indexOf(p) === -1) parents.push(p);
+        }
+        for (var j = 0; j < parents.length; j++) {
+          try { parents[j].normalize(); } catch (_e) {}
+        }
+        searchHits = [];
+        currentHitIdx = -1;
+      }
+
+      function openAncestorDetails(el) {
+        var p = el && el.parentElement;
+        while (p) {
+          if (p.tagName === "DETAILS" && !p.open) p.open = true;
+          p = p.parentElement;
+        }
+      }
+
+      function postSearchMatches() {
+        if (!isEmbedded) return;
+        try {
+          global.parent.postMessage({
+            channel: "studyhub",
+            type: "search:matches",
+            count: searchHits.length,
+            index: currentHitIdx
+          }, "*");
+        } catch (_err) {}
+      }
+
+      function jumpToSearchHit(idx) {
+        if (searchHits.length === 0) {
+          currentHitIdx = -1;
+          postSearchMatches();
+          return;
+        }
+        for (var i = 0; i < searchHits.length; i++) {
+          searchHits[i].classList.remove("is-current");
+        }
+        currentHitIdx = ((idx % searchHits.length) + searchHits.length) % searchHits.length;
+        var target = searchHits[currentHitIdx];
+        target.classList.add("is-current");
+        openAncestorDetails(target);
+        try {
+          target.scrollIntoView({ behavior: "smooth", block: "center" });
+        } catch (_e) {
+          target.scrollIntoView(true);
+        }
+        postSearchMatches();
+      }
+
+      function highlightSearchQuery(query) {
+        clearSearchHighlights();
+        var trimmed = String(query || "").trim();
+        if (!trimmed || !document.body) {
+          postSearchMatches();
+          return;
+        }
+        ensureSearchStyle();
+        var rawTokens = trimmed.split(/\s+/).filter(Boolean);
+        var unique = [];
+        for (var i = 0; i < rawTokens.length; i++) {
+          var low = rawTokens[i].toLowerCase();
+          var exists = false;
+          for (var u = 0; u < unique.length; u++) {
+            if (unique[u].toLowerCase() === low) { exists = true; break; }
+          }
+          if (!exists) unique.push(rawTokens[i]);
+        }
+        unique.sort(function (a, b) { return b.length - a.length; });
+        var pattern = unique.map(function (t) {
+          return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        }).join("|");
+        if (!pattern) {
+          postSearchMatches();
+          return;
+        }
+        var rx = new RegExp("(" + pattern + ")", "gi");
+        var nodes = [];
+        var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+        var n;
+        while ((n = walker.nextNode())) {
+          if (!n.nodeValue || !n.nodeValue.trim()) continue;
+          var el = n.parentElement;
+          var skip = false;
+          while (el && el !== document.body) {
+            var tag = el.tagName ? el.tagName.toUpperCase() : "";
+            if (tag === "SCRIPT" || tag === "STYLE" || tag === "NOSCRIPT" ||
+                tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT" || tag === "OPTION" ||
+                tag === "SVG" || (el.namespaceURI && el.namespaceURI.indexOf("svg") !== -1) ||
+                (el.classList && el.classList.contains("toc-side"))) {
+              skip = true;
+              break;
+            }
+            el = el.parentElement;
+          }
+          if (!skip && rx.test(n.nodeValue)) {
+            nodes.push(n);
+          }
+          rx.lastIndex = 0;
+        }
+
+        for (var k = 0; k < nodes.length; k++) {
+          var textNode = nodes[k];
+          var text = textNode.nodeValue;
+          var parent = textNode.parentNode;
+          if (!parent) continue;
+          var frag = document.createDocumentFragment();
+          var lastIdx = 0;
+          var match;
+          rx.lastIndex = 0;
+          while ((match = rx.exec(text)) !== null) {
+            if (match.index > lastIdx) {
+              frag.appendChild(document.createTextNode(text.slice(lastIdx, match.index)));
+            }
+            var mark = document.createElement("mark");
+            mark.className = "studyhub-hit";
+            mark.textContent = match[0];
+            frag.appendChild(mark);
+            searchHits.push(mark);
+            lastIdx = rx.lastIndex;
+          }
+          if (lastIdx < text.length) {
+            frag.appendChild(document.createTextNode(text.slice(lastIdx)));
+          }
+          parent.replaceChild(frag, textNode);
+        }
+
+        if (searchHits.length > 0) {
+          jumpToSearchHit(0);
+        } else {
+          postSearchMatches();
+        }
+      }
+
+      function stepSearchHit(delta) {
+        if (searchHits.length === 0) return;
+        jumpToSearchHit(currentHitIdx + (Number(delta) || 1));
+      }
+
       global.addEventListener("message", function (event) {
         var msg = event && event.data;
         if (!msg || (msg.channel !== "studyhub" && msg.channel !== "lernhub")) {
@@ -609,6 +771,10 @@
           markReady(msg.state, msg.theme);
         } else if (msg.type === "theme" && msg.theme) {
           applyTheme(msg.theme);
+        } else if (msg.type === "search:highlight") {
+          highlightSearchQuery(msg.query);
+        } else if (msg.type === "search:step") {
+          stepSearchHit(msg.delta);
         }
       });
 
