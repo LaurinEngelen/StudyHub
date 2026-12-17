@@ -44,10 +44,33 @@
     return computeHubKeyWithPrefix(config, "studyhub");
   }
 
-  function toLegacyKey(key) {
-    return typeof key === "string" && key.indexOf("studyhub::") === 0
-      ? "lernhub::" + key.slice("studyhub::".length)
-      : null;
+  function toLegacyKeys(hubKey) {
+    if (typeof hubKey !== "string" || hubKey.indexOf("studyhub::") !== 0) {
+      return [];
+    }
+    var rest = hubKey.slice("studyhub::".length);
+    var keys = ["lernhub::" + rest];
+    if (/\/studyhub$/i.test(rest)) {
+      var oldFolderRest = rest.replace(/\/studyhub$/i, "/lernhub");
+      keys.push("lernhub::" + oldFolderRest);
+      keys.push("studyhub::" + oldFolderRest);
+    }
+    return keys;
+  }
+
+  function readLocalStorageWithFallback(hubKey, buildKey) {
+    var raw = global.localStorage.getItem(buildKey(hubKey));
+    if (raw) {
+      return raw;
+    }
+    var legacyKeys = toLegacyKeys(hubKey);
+    for (var i = 0; i < legacyKeys.length; i++) {
+      raw = global.localStorage.getItem(buildKey(legacyKeys[i]));
+      if (raw) {
+        return raw;
+      }
+    }
+    return null;
   }
 
   function safeJsonParse(raw, fallback) {
@@ -88,13 +111,7 @@
   function loadMeta(hubKey, config) {
     var base = getDefaultMeta(config);
     try {
-      var raw = global.localStorage.getItem(metaKey(hubKey));
-      if (!raw) {
-        var legacyHub = toLegacyKey(hubKey);
-        if (legacyHub) {
-          raw = global.localStorage.getItem(metaKey(legacyHub));
-        }
-      }
+      var raw = readLocalStorageWithFallback(hubKey, metaKey);
       var parsed = safeJsonParse(raw, null);
       if (!parsed || typeof parsed !== "object") {
         return base;
@@ -209,13 +226,9 @@
 
   function loadPageStateSync(hubKey, tabId) {
     try {
-      var raw = global.localStorage.getItem(pageKey(hubKey, tabId));
-      if (!raw) {
-        var legacyHub = toLegacyKey(hubKey);
-        if (legacyHub) {
-          raw = global.localStorage.getItem(pageKey(legacyHub, tabId));
-        }
-      }
+      var raw = readLocalStorageWithFallback(hubKey, function (hk) {
+        return pageKey(hk, tabId);
+      });
       var parsed = safeJsonParse(raw, null);
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
         return parsed;
@@ -360,30 +373,39 @@
 
   function getEmbeddedHtml(hubKey, tabId) {
     var compositeKey = hubKey + "::" + tabId;
-    var legacyHub = toLegacyKey(hubKey);
-    var legacyCompositeKey = legacyHub ? (legacyHub + "::" + tabId) : null;
+    var legacyHubs = toLegacyKeys(hubKey);
+
+    function tryLegacyIndex(idx) {
+      if (idx >= legacyHubs.length) {
+        var rawFallback = readLocalStorageWithFallback(hubKey, function (hk) {
+          return fileFallbackKey(hk, tabId);
+        });
+        return Promise.resolve(safeJsonParse(rawFallback, null));
+      }
+      var legKey = legacyHubs[idx] + "::" + tabId;
+      return idbGet(STORE_FILES, legKey)
+        .catch(function () { return null; })
+        .then(function (rec) {
+          if (rec && typeof rec.html === "string") {
+            return rec;
+          }
+          return idbLegacyGet(STORE_FILES, legKey).catch(function () { return null; });
+        })
+        .then(function (rec) {
+          if (rec && typeof rec.html === "string") {
+            return rec;
+          }
+          return tryLegacyIndex(idx + 1);
+        });
+    }
+
     return idbGet(STORE_FILES, compositeKey)
+      .catch(function () { return null; })
       .then(function (record) {
         if (record && typeof record.html === "string") {
           return record;
         }
-        if (legacyCompositeKey) {
-          return idbLegacyGet(STORE_FILES, legacyCompositeKey).then(function (legacyRec) {
-            if (legacyRec && typeof legacyRec.html === "string") {
-              return legacyRec;
-            }
-            return safeJsonParse(global.localStorage.getItem(fileFallbackKey(hubKey, tabId)), null) ||
-              safeJsonParse(global.localStorage.getItem(fileFallbackKey(legacyHub, tabId)), null);
-          }).catch(function () {
-            return safeJsonParse(global.localStorage.getItem(fileFallbackKey(hubKey, tabId)), null) ||
-              safeJsonParse(global.localStorage.getItem(fileFallbackKey(legacyHub, tabId)), null);
-          });
-        }
-        return safeJsonParse(global.localStorage.getItem(fileFallbackKey(hubKey, tabId)), null);
-      })
-      .catch(function () {
-        return safeJsonParse(global.localStorage.getItem(fileFallbackKey(hubKey, tabId)), null) ||
-          (legacyHub ? safeJsonParse(global.localStorage.getItem(fileFallbackKey(legacyHub, tabId)), null) : null);
+        return tryLegacyIndex(0);
       });
   }
 
