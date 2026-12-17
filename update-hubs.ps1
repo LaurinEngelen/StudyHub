@@ -26,7 +26,9 @@ $FrameworkFiles = @(
     'assets\hub-storage.js',
     'assets\hub-modules.js',
     'AGENT_LERNSEITEN.md',
-    'pages\_vorlage.html'
+    'pages\_vorlage.html',
+    'pages\_mindmap.html',
+    'pages\_dokumente.html'
 )
 
 Write-Host ""
@@ -78,6 +80,102 @@ function Build-StudyHubSearchIndexJs {
     }
     $json = if ($indexMap.Count -eq 0) { '{}' } else { $indexMap | ConvertTo-Json -Depth 2 -Compress }
     return "// Automatisch gepflegter Offline-Suchindex fuer Seiten in pages/`nwindow.STUDYHUB_SEARCH_INDEX = $json;`n"
+}
+
+function Get-SearchAddonScript {
+    return @'
+  <script>
+    /* studyhub:search-addon */
+    (function () {
+      if (window.__studyhubSearchAddon) return;
+      window.__studyhubSearchAddon = true;
+      var hits = [], hitIdx = -1, lastQuery = null;
+      function ensureStyle() {
+        if (document.getElementById("studyhub-search-style")) return;
+        var st = document.createElement("style");
+        st.id = "studyhub-search-style";
+        st.textContent =
+          "mark.studyhub-hit{background:#fde047;color:#1a1c1e;padding:0 2px;border-radius:3px;}" +
+          "mark.studyhub-hit.is-current{background:#fb923c;color:#111;outline:2px solid #ea580c;}" +
+          "[data-theme='dark'] mark.studyhub-hit{background:#854d0e;color:#fef9c3;}" +
+          "[data-theme='dark'] mark.studyhub-hit.is-current{background:#ea580c;color:#fff;outline:2px solid #fdba74;}";
+        (document.head || document.documentElement).appendChild(st);
+      }
+      function clearHits() {
+        var marks = document.querySelectorAll("mark.studyhub-hit"), parents = [];
+        for (var i = 0; i < marks.length; i++) {
+          var p = marks[i].parentNode; if (!p) continue;
+          p.replaceChild(document.createTextNode(marks[i].textContent || ""), marks[i]);
+          if (parents.indexOf(p) === -1) parents.push(p);
+        }
+        for (var j = 0; j < parents.length; j++) { try { parents[j].normalize(); } catch (_e) {} }
+        hits = []; hitIdx = -1;
+      }
+      function postMatches(ch) {
+        if (!window.parent || window.parent === window) return;
+        try { window.parent.postMessage({ channel: ch || "studyhub", type: "search:matches", count: hits.length, index: hitIdx }, "*"); } catch (_e) {}
+      }
+      function jumpHit(idx, ch) {
+        if (!hits.length) { hitIdx = -1; postMatches(ch); return; }
+        for (var i = 0; i < hits.length; i++) hits[i].classList.remove("is-current");
+        hitIdx = ((idx % hits.length) + hits.length) % hits.length;
+        var t = hits[hitIdx]; t.classList.add("is-current");
+        var p = t.parentElement;
+        while (p) { if (p.tagName === "DETAILS" && !p.open) p.open = true; p = p.parentElement; }
+        try { t.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (_e) { t.scrollIntoView(true); }
+        postMatches(ch);
+      }
+      function highlight(query, ch) {
+        var trimmed = String(query || "").trim();
+        if (trimmed === lastQuery && (trimmed !== "" || hits.length === 0)) { postMatches(ch); return; }
+        clearHits();
+        lastQuery = trimmed;
+        if (!trimmed || !document.body) { postMatches(ch); return; }
+        ensureStyle();
+        var raw = trimmed.split(/\s+/).filter(Boolean), uniq = [];
+        for (var i = 0; i < raw.length; i++) {
+          var low = raw[i].toLowerCase(), dup = false;
+          for (var u = 0; u < uniq.length; u++) { if (uniq[u].toLowerCase() === low) { dup = true; break; } }
+          if (!dup) uniq.push(raw[i]);
+        }
+        uniq.sort(function (a, b) { return b.length - a.length; });
+        var pat = uniq.map(function (t) { return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join("|");
+        if (!pat) { postMatches(ch); return; }
+        var rx = new RegExp("(" + pat + ")", "gi");
+        var nodes = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false), n;
+        while ((n = w.nextNode())) {
+          if (!n.nodeValue || !n.nodeValue.trim()) continue;
+          var el = n.parentElement, skip = false;
+          while (el && el !== document.body) {
+            var tag = el.tagName ? el.tagName.toUpperCase() : "";
+            if (tag === "SCRIPT" || tag === "STYLE" || tag === "NOSCRIPT" || tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT" || tag === "OPTION" || tag === "SVG" || (el.namespaceURI && el.namespaceURI.indexOf("svg") !== -1) || (el.classList && el.classList.contains("toc-side"))) { skip = true; break; }
+            el = el.parentElement;
+          }
+          if (!skip && rx.test(n.nodeValue)) nodes.push(n);
+          rx.lastIndex = 0;
+        }
+        for (var k = 0; k < nodes.length; k++) {
+          var tn = nodes[k], txt = tn.nodeValue, par = tn.parentNode; if (!par) continue;
+          var frag = document.createDocumentFragment(), last = 0, m; rx.lastIndex = 0;
+          while ((m = rx.exec(txt)) !== null) {
+            if (m.index > last) frag.appendChild(document.createTextNode(txt.slice(last, m.index)));
+            var mk = document.createElement("mark"); mk.className = "studyhub-hit"; mk.textContent = m[0];
+            frag.appendChild(mk); hits.push(mk); last = rx.lastIndex;
+          }
+          if (last < txt.length) frag.appendChild(document.createTextNode(txt.slice(last)));
+          par.replaceChild(frag, tn);
+        }
+        jumpHit(0, ch);
+      }
+      window.addEventListener("message", function (e) {
+        var msg = e && e.data;
+        if (!msg || (msg.channel !== "studyhub" && msg.channel !== "lernhub")) return;
+        if (msg.type === "search:highlight") highlight(msg.query, msg.channel);
+        else if (msg.type === "search:step" && hits.length) jumpHit(hitIdx + (Number(msg.delta) || 1), msg.channel);
+      });
+    })();
+  </script>
+'@
 }
 
 # 2. Ziel-StudyHubs über hub.config.js suchen (Master selbst überspringen)
@@ -148,6 +246,30 @@ foreach ($hubDir in $HubDirs) {
                 RelPath       = $searchRelPath
                 Status        = 'GEÄNDERT'
                 InlineContent = $generatedSearchJs
+            }
+        }
+    }
+
+    $pagesSubDir = Join-Path $hubDir 'pages'
+    if (Test-Path -LiteralPath $pagesSubDir -PathType Container) {
+        $addonBlock = Get-SearchAddonScript
+        $pageFiles = Get-ChildItem -LiteralPath $pagesSubDir -Recurse -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Extension -match '^\.html?$' -and $_.Name -notmatch '^_' }
+        foreach ($pf in $pageFiles) {
+            $rawPage = [System.IO.File]::ReadAllText($pf.FullName, [System.Text.UTF8Encoding]::new($false))
+            if ($rawPage.IndexOf('search:highlight', [System.StringComparison]::Ordinal) -eq -1) {
+                $bodyCloseIdx = $rawPage.LastIndexOf('</body>', [System.StringComparison]::OrdinalIgnoreCase)
+                $patchedPage = if ($bodyCloseIdx -ge 0) {
+                    $rawPage.Insert($bodyCloseIdx, $addonBlock + "`n")
+                } else {
+                    $rawPage + "`n" + $addonBlock + "`n"
+                }
+                $relPage = $pf.FullName.Substring($hubDir.Length).TrimStart('\', '/')
+                $changes += [PSCustomObject]@{
+                    RelPath       = $relPage
+                    Status        = 'PATCH'
+                    InlineContent = $patchedPage
+                }
             }
         }
     }

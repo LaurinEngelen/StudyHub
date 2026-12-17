@@ -148,9 +148,31 @@
       </button>
     </div>
     <div class="dialog-body">
-      <!-- Option 1: Datei importieren -->
+      <!-- Option 1: Integrierte Mindmap oder Dokumentenverwaltung -->
       <section class="dialog-section">
-        <h3>1. HTML-Datei(en) direkt importieren</h3>
+        <h3>1. Mindmap oder Dokumentenverwaltung erstellen</h3>
+        <p class="dialog-section-desc">Erstellt einen neuen lokalen Tab für eine Mindmap oder eine Dokumentenverwaltung. Alle Daten bleiben direkt in diesem Hub gespeichert.</p>
+        <div class="tool-tab-grid">
+          <button id="addMindmapTabBtn" class="tool-tab-card" type="button">
+            <span class="tool-tab-icon" aria-hidden="true">🧠</span>
+            <span class="tool-tab-meta">
+              <span class="tool-tab-title">Mindmap</span>
+              <span class="tool-tab-desc">Knoten, Details, Auto-Layout &amp; JSON-Export</span>
+            </span>
+          </button>
+          <button id="addDocsTabBtn" class="tool-tab-card" type="button">
+            <span class="tool-tab-icon" aria-hidden="true">📚</span>
+            <span class="tool-tab-meta">
+              <span class="tool-tab-title">Dokumentenverwaltung</span>
+              <span class="tool-tab-desc">PDFs, Markdown, Bilder &amp; Texte lokal verwalten</span>
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Option 2: Datei importieren -->
+      <section class="dialog-section">
+        <h3>2. HTML-Datei(en) direkt importieren</h3>
         <p class="dialog-section-desc">Ideal für einzelne HTML-Seiten von überall. Eine Kopie wird sicher im Browser-Speicher dieses Hubs abgelegt.</p>
         <label id="importDropzone" class="dropzone-inline" for="importFilesInput">
           <strong>HTML-Datei(en) auswählen oder hierher ziehen</strong>
@@ -159,9 +181,9 @@
         </label>
       </section>
 
-      <!-- Option 2: Datei(en) oder Ordner aus pages/ verknüpfen -->
+      <!-- Option 3: Datei(en) oder Ordner aus pages/ verknüpfen -->
       <section class="dialog-section">
-        <h3>2. Datei(en) oder Ordner aus <code>pages/</code> verknüpfen</h3>
+        <h3>3. Datei(en) oder Ordner aus <code>pages/</code> verknüpfen</h3>
         <p class="dialog-section-desc">Wenn du neue Lern-HTMLs im Unterordner <code>pages/</code> abgelegt hast, wähle hier einzelne Dateien oder den gesamten Ordner aus, um sie als relative Tabs einzubinden.</p>
         <div class="btn-row">
           <button id="linkPageFilesBtn" class="btn" type="button">Datei(en) auswählen …</button>

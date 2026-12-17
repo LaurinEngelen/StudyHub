@@ -1,0 +1,1755 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mindmap</title>
+  <style>
+    :root {
+      --bg: #eaeae6;
+      --surface: #f4f4f1;
+      --surface-muted: #e2e2dd;
+      --text: #1a1c1e;
+      --text-secondary: #545960;
+      --text-muted: #6e747c;
+      --border: #d3d4ce;
+      --border-strong: #b6b8b0;
+      --accent: #1b6b7a;
+      --accent-hover: #155663;
+      --accent-soft: rgba(27, 107, 122, 0.12);
+      --danger: #b42318;
+      --danger-soft: rgba(180, 35, 24, 0.12);
+      --dot-color: rgba(84, 89, 96, 0.28);
+      --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.06);
+      --shadow-md: 0 12px 28px rgba(0, 0, 0, 0.14);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --radius: 10px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #141517;
+      --surface: #1f2226;
+      --surface-muted: #26292e;
+      --text: #eceef0;
+      --text-secondary: #a8afb8;
+      --text-muted: #8b939d;
+      --border: #2e3238;
+      --border-strong: #434952;
+      --accent: #5eb8c9;
+      --accent-hover: #7ac7d6;
+      --accent-soft: rgba(94, 184, 201, 0.15);
+      --danger: #f07167;
+      --danger-soft: rgba(240, 113, 103, 0.15);
+      --dot-color: rgba(139, 147, 157, 0.24);
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 14px 32px rgba(0, 0, 0, 0.5);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+      background-color: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .mm-app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Compact Top Toolbar */
+    .mm-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      height: 44px;
+      padding: 0 12px;
+      background-color: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      z-index: 20;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .mm-toolbar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .mm-toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .mm-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background-color: var(--surface);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .mm-btn:hover {
+      background-color: var(--surface-muted);
+    }
+
+    .mm-btn-primary {
+      border-color: var(--accent);
+      background-color: var(--accent);
+      color: #ffffff;
+    }
+
+    [data-theme="dark"] .mm-btn-primary {
+      color: #0e1416;
+      font-weight: 600;
+    }
+
+    .mm-btn-primary:hover {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .mm-btn-danger {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .mm-btn-danger:hover {
+      background-color: var(--danger-soft);
+    }
+
+    .mm-count {
+      padding: 3px 8px;
+      border-radius: 999px;
+      background-color: var(--surface-muted);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* Interactive Canvas */
+    .mm-stage {
+      position: relative;
+      flex: 1 1 auto;
+      overflow: hidden;
+      background-color: var(--bg);
+      background-image: radial-gradient(circle, var(--dot-color) 1.1px, transparent 1.1px);
+      background-size: 24px 24px;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .mm-stage.is-panning {
+      cursor: grabbing;
+    }
+
+    .mm-layer {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 0;
+      height: 0;
+      transform-origin: 0 0;
+    }
+
+    .mm-connections {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1px;
+      height: 1px;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    .mm-nodes {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 0;
+      height: 0;
+    }
+
+    /* Mindmap Node Cards */
+    .mindmap-node {
+      position: absolute;
+      min-width: 175px;
+      max-width: 250px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--node-color, var(--accent));
+      background-color: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+      transition: box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+
+    .mindmap-node:hover {
+      border-color: var(--accent);
+      box-shadow: var(--shadow-md);
+    }
+
+    .mindmap-node.is-dragging {
+      cursor: grabbing;
+      box-shadow: var(--shadow-md);
+      z-index: 50;
+    }
+
+    .mindmap-node.is-root {
+      min-width: 205px;
+      max-width: 260px;
+      padding: 14px 18px;
+      border: 1px solid var(--accent);
+      border-left-width: 1px;
+      background-color: var(--accent);
+      color: #ffffff;
+      text-align: center;
+      z-index: 15;
+    }
+
+    [data-theme="dark"] .mindmap-node.is-root {
+      color: #0e1416;
+    }
+
+    .mindmap-node.is-root .node-desc {
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    [data-theme="dark"] .mindmap-node.is-root .node-desc {
+      color: rgba(14, 20, 22, 0.82);
+    }
+
+    .mindmap-node.is-search-hit {
+      box-shadow: 0 0 0 3px #facc15, var(--shadow-sm);
+    }
+
+    .mindmap-node.is-search-current {
+      box-shadow: 0 0 0 4px #ea580c, var(--shadow-md);
+      z-index: 40;
+    }
+
+    .node-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .mindmap-node:not(.is-root) .node-header {
+      justify-content: flex-start;
+    }
+
+    .node-fav {
+      flex-shrink: 0;
+      font-size: 12px;
+      line-height: 1.3;
+    }
+
+    .node-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      line-height: 1.3;
+      word-break: break-word;
+    }
+
+    .mindmap-node.is-root .node-title {
+      font-size: 15px;
+    }
+
+    .node-desc {
+      margin: 5px 0 0;
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--text-secondary);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+
+    .node-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .mindmap-node.is-root .node-footer {
+      justify-content: center;
+      border-top-color: rgba(255, 255, 255, 0.25);
+      color: rgba(255, 255, 255, 0.9);
+      gap: 6px;
+    }
+
+    [data-theme="dark"] .mindmap-node.is-root .node-footer {
+      border-top-color: rgba(14, 20, 22, 0.2);
+      color: rgba(14, 20, 22, 0.85);
+    }
+
+    .node-quick-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      height: 22px;
+      padding: 0 7px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background-color: var(--surface-muted);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 600;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .node-quick-btn:hover {
+      border-color: var(--accent);
+      background-color: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .mindmap-node.is-root .node-quick-btn {
+      border-color: rgba(255, 255, 255, 0.35);
+      background-color: rgba(255, 255, 255, 0.18);
+      color: inherit;
+    }
+
+    .mindmap-node.is-root .node-quick-btn:hover {
+      background-color: rgba(255, 255, 255, 0.3);
+      color: inherit;
+    }
+
+    [data-theme="dark"] .mindmap-node.is-root .node-quick-btn {
+      border-color: rgba(14, 20, 22, 0.3);
+      background-color: rgba(14, 20, 22, 0.14);
+    }
+
+    [data-theme="dark"] .mindmap-node.is-root .node-quick-btn:hover {
+      background-color: rgba(14, 20, 22, 0.24);
+    }
+
+    /* Floating Zoom Controls */
+    .mm-zoom-controls {
+      position: absolute;
+      right: 16px;
+      bottom: 16px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .mm-zoom-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background-color: var(--surface);
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 700;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .mm-zoom-btn:hover {
+      background-color: var(--surface-muted);
+    }
+
+    /* Hint Pill */
+    .mm-hint {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      z-index: 10;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+      color: var(--text-muted);
+      font-size: 11.5px;
+      opacity: 0.9;
+      pointer-events: none;
+    }
+
+    /* Dialogs */
+    dialog.mm-dialog {
+      width: min(520px, calc(100vw - 24px));
+      max-height: calc(100vh - 32px);
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background-color: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+
+    dialog.mm-dialog::backdrop {
+      background-color: rgba(0, 0, 0, 0.48);
+    }
+
+    .dialog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      background-color: var(--surface-muted);
+    }
+
+    .dialog-head h2 {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 700;
+      word-break: break-word;
+    }
+
+    .dialog-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .dialog-close:hover {
+      background-color: var(--border);
+      color: var(--text);
+    }
+
+    .dialog-body {
+      padding: 16px;
+      overflow-y: auto;
+      max-height: calc(100vh - 160px);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .dialog-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      background-color: var(--surface-muted);
+      flex-wrap: wrap;
+    }
+
+    .detail-block h3 {
+      margin: 0 0 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .detail-text {
+      margin: 0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: var(--bg);
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 13.5px;
+    }
+
+    .detail-bullets {
+      margin: 0;
+      padding-left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 13.5px;
+    }
+
+    .detail-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .input,
+    .textarea,
+    .select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background-color: var(--bg);
+      color: var(--text);
+      font-size: 13.5px;
+    }
+
+    .input:focus,
+    .textarea:focus,
+    .select:focus {
+      border-color: var(--accent);
+      outline: none;
+    }
+
+    .checkbox-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .mm-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      z-index: 60;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-md);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .mm-toast.is-error {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    @media (max-width: 600px) {
+      .mm-hint {
+        display: none;
+      }
+      .field-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="mm-app">
+    <header class="mm-toolbar">
+      <div class="mm-toolbar-group">
+        <button id="addLeftBtn" class="mm-btn" type="button">+ Knoten links</button>
+        <button id="addRightBtn" class="mm-btn mm-btn-primary" type="button">+ Knoten rechts</button>
+        <button id="autoLayoutBtn" class="mm-btn" type="button" title="Knoten automatisch anordnen">📐 Auto-Layout</button>
+      </div>
+      <div class="mm-toolbar-group">
+        <span id="nodeCountBadge" class="mm-count">0 Knoten</span>
+        <button id="exportJsonBtn" class="mm-btn" type="button" title="Mindmap als JSON herunterladen">💾 Export</button>
+        <button id="importJsonBtn" class="mm-btn" type="button" title="Mindmap aus JSON laden">📂 Import</button>
+        <input id="importJsonInput" type="file" accept=".json" hidden>
+      </div>
+    </header>
+
+    <div id="canvasContainer" class="mm-stage">
+      <div id="canvasLayer" class="mm-layer">
+        <svg id="connectionsSvg" class="mm-connections" width="1" height="1"></svg>
+        <div id="nodesLayer" class="mm-nodes"></div>
+      </div>
+
+      <div class="mm-hint">Ziehen zum Verschieben · Mausrad zum Zoomen · Klick auf Knoten für Details</div>
+
+      <div class="mm-zoom-controls">
+        <button id="zoomInBtn" class="mm-zoom-btn" type="button" title="Vergrößern" aria-label="Vergrößern">+</button>
+        <button id="zoomOutBtn" class="mm-zoom-btn" type="button" title="Verkleinern" aria-label="Verkleinern">−</button>
+        <button id="centerViewBtn" class="mm-zoom-btn" type="button" title="Auf Zentrum ausrichten" aria-label="Zentrieren">🎯</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Node Detail Dialog -->
+  <dialog id="detailDialog" class="mm-dialog" aria-labelledby="detailTitle">
+    <div class="dialog-head">
+      <h2 id="detailTitle">Knoten</h2>
+      <button id="closeDetailBtn" class="dialog-close" type="button" aria-label="Schließen">×</button>
+    </div>
+    <div class="dialog-body">
+      <div id="detailBadges" class="detail-meta"></div>
+      <div class="detail-block">
+        <h3>Beschreibung &amp; Details</h3>
+        <p id="detailText" class="detail-text"></p>
+      </div>
+      <div class="detail-block">
+        <h3>Wichtige Aspekte</h3>
+        <ul id="detailBullets" class="detail-bullets"></ul>
+      </div>
+      <div class="detail-block">
+        <h3>Literatur &amp; Nachweise</h3>
+        <p id="detailLiterature" class="detail-text"></p>
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <div class="mm-toolbar-group">
+        <button id="detailDeleteBtn" class="mm-btn mm-btn-danger" type="button">🗑️ Löschen</button>
+      </div>
+      <div class="mm-toolbar-group">
+        <button id="detailAddChildBtn" class="mm-btn" type="button">+ Unterknoten</button>
+        <button id="detailEditBtn" class="mm-btn mm-btn-primary" type="button">✏️ Bearbeiten</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Node Create / Edit Dialog -->
+  <dialog id="editDialog" class="mm-dialog" aria-labelledby="editDialogTitle">
+    <div class="dialog-head">
+      <h2 id="editDialogTitle">Knoten bearbeiten</h2>
+      <button id="closeEditBtn" class="dialog-close" type="button" aria-label="Schließen">×</button>
+    </div>
+    <form id="nodeForm">
+      <div class="dialog-body">
+        <input id="formNodeId" type="hidden">
+        <input id="formParentId" type="hidden">
+
+        <div class="field">
+          <label for="formTitle">Titel *</label>
+          <input id="formTitle" class="input" type="text" required maxlength="120" placeholder="z. B. Neuronale Netze">
+        </div>
+
+        <div class="field">
+          <label for="formDesc">Kurzbeschreibung (auf der Karte sichtbar)</label>
+          <input id="formDesc" class="input" type="text" maxlength="200" placeholder="Kurze Zusammenfassung...">
+        </div>
+
+        <div class="field">
+          <label for="formDetails">Ausführliche Details</label>
+          <textarea id="formDetails" class="textarea" rows="3" placeholder="Längere Notizen oder Erklärungen..."></textarea>
+        </div>
+
+        <div class="field">
+          <label for="formBullets">Wichtige Aspekte (ein Punkt pro Zeile)</label>
+          <textarea id="formBullets" class="textarea" rows="3" placeholder="Aspekt 1&#10;Aspekt 2"></textarea>
+        </div>
+
+        <div class="field">
+          <label for="formLiterature">Literatur &amp; Nachweise</label>
+          <input id="formLiterature" class="input" type="text" maxlength="240" placeholder="z. B. Skript Kap. 3, Buch S. 42">
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="formColor">Zweigfarbe</label>
+            <select id="formColor" class="select">
+              <option value="blue">Blau / Akzent</option>
+              <option value="green">Grün</option>
+              <option value="purple">Violett</option>
+              <option value="amber">Bernstein</option>
+              <option value="rose">Rosé</option>
+            </select>
+          </div>
+          <div id="formSideField" class="field">
+            <label for="formSide">Seite am Zentrum</label>
+            <select id="formSide" class="select">
+              <option value="right">Rechts</option>
+              <option value="left">Links</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="checkbox-row">
+          <input id="formFavorite" type="checkbox">
+          <span>⭐ Als Favorit markieren</span>
+        </label>
+      </div>
+      <div class="dialog-foot">
+        <button id="cancelEditBtn" class="mm-btn" type="button">Abbrechen</button>
+        <button class="mm-btn mm-btn-primary" type="submit">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toastEl" class="mm-toast" hidden></div>
+
+  <script>
+    /* studyhub:bridge */
+    (function (global) {
+      "use strict";
+
+      var COLOR_MAP = {
+        blue: "#2563eb",
+        green: "#10b981",
+        purple: "#8b5cf6",
+        amber: "#f59e0b",
+        rose: "#f43f5e"
+      };
+
+      var isEmbedded = global.parent && global.parent !== global;
+      var standaloneKey = "studyhub-standalone::mindmap::" + (global.location.pathname || "page").toLowerCase();
+
+      var state = {
+        tree: null,
+        positions: {}
+      };
+
+      var scale = 1.0;
+      var panX = 0;
+      var panY = 0;
+      var hasCenteredOnce = false;
+      var isPanning = false;
+      var panStart = { x: 0, y: 0 };
+
+      var draggedNodeId = null;
+      var dragStartClient = { x: 0, y: 0 };
+      var dragOffset = { x: 0, y: 0 };
+      var didDragMove = false;
+      var suppressNextClickNodeId = null;
+
+      var activeDetailNodeId = null;
+      var searchHitIds = [];
+      var currentSearchIdx = -1;
+      var toastTimer = null;
+
+      var dom = {};
+
+      function cacheDom() {
+        dom.addLeftBtn = document.getElementById("addLeftBtn");
+        dom.addRightBtn = document.getElementById("addRightBtn");
+        dom.autoLayoutBtn = document.getElementById("autoLayoutBtn");
+        dom.nodeCountBadge = document.getElementById("nodeCountBadge");
+        dom.exportJsonBtn = document.getElementById("exportJsonBtn");
+        dom.importJsonBtn = document.getElementById("importJsonBtn");
+        dom.importJsonInput = document.getElementById("importJsonInput");
+        dom.canvasContainer = document.getElementById("canvasContainer");
+        dom.canvasLayer = document.getElementById("canvasLayer");
+        dom.connectionsSvg = document.getElementById("connectionsSvg");
+        dom.nodesLayer = document.getElementById("nodesLayer");
+        dom.zoomInBtn = document.getElementById("zoomInBtn");
+        dom.zoomOutBtn = document.getElementById("zoomOutBtn");
+        dom.centerViewBtn = document.getElementById("centerViewBtn");
+
+        dom.detailDialog = document.getElementById("detailDialog");
+        dom.detailTitle = document.getElementById("detailTitle");
+        dom.detailBadges = document.getElementById("detailBadges");
+        dom.detailText = document.getElementById("detailText");
+        dom.detailBullets = document.getElementById("detailBullets");
+        dom.detailLiterature = document.getElementById("detailLiterature");
+        dom.closeDetailBtn = document.getElementById("closeDetailBtn");
+        dom.detailDeleteBtn = document.getElementById("detailDeleteBtn");
+        dom.detailAddChildBtn = document.getElementById("detailAddChildBtn");
+        dom.detailEditBtn = document.getElementById("detailEditBtn");
+
+        dom.editDialog = document.getElementById("editDialog");
+        dom.editDialogTitle = document.getElementById("editDialogTitle");
+        dom.closeEditBtn = document.getElementById("closeEditBtn");
+        dom.cancelEditBtn = document.getElementById("cancelEditBtn");
+        dom.nodeForm = document.getElementById("nodeForm");
+        dom.formNodeId = document.getElementById("formNodeId");
+        dom.formParentId = document.getElementById("formParentId");
+        dom.formTitle = document.getElementById("formTitle");
+        dom.formDesc = document.getElementById("formDesc");
+        dom.formDetails = document.getElementById("formDetails");
+        dom.formBullets = document.getElementById("formBullets");
+        dom.formLiterature = document.getElementById("formLiterature");
+        dom.formColor = document.getElementById("formColor");
+        dom.formSideField = document.getElementById("formSideField");
+        dom.formSide = document.getElementById("formSide");
+        dom.formFavorite = document.getElementById("formFavorite");
+        dom.toastEl = document.getElementById("toastEl");
+      }
+
+      function showToast(msg, isError) {
+        if (!dom.toastEl) return;
+        dom.toastEl.textContent = msg;
+        dom.toastEl.classList.toggle("is-error", Boolean(isError));
+        dom.toastEl.hidden = false;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          dom.toastEl.hidden = true;
+        }, 2800);
+      }
+
+      function applyTheme(theme) {
+        var normalized = theme === "dark" ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", normalized);
+      }
+
+      function createDefaultData() {
+        return {
+          tree: {
+            id: "root",
+            title: "Hauptthema",
+            desc: "Zentrales Thema dieser Mindmap",
+            details: "Klicke auf einen Knoten für Details oder füge neue Zweige hinzu.",
+            bullets: [],
+            literature: "",
+            color: "blue",
+            isFavorite: false,
+            leftBranches: [
+              {
+                id: "node_start_l1",
+                title: "Unterthema 2",
+                desc: "Linker Hauptzweig",
+                details: "",
+                bullets: [],
+                literature: "",
+                color: "green",
+                isFavorite: false,
+                children: []
+              }
+            ],
+            rightBranches: [
+              {
+                id: "node_start_r1",
+                title: "Unterthema 1",
+                desc: "Rechter Hauptzweig",
+                details: "",
+                bullets: [],
+                literature: "",
+                color: "blue",
+                isFavorite: false,
+                children: []
+              }
+            ]
+          },
+          positions: {
+            root: { x: 0, y: 0 },
+            node_start_r1: { x: 310, y: 0 },
+            node_start_l1: { x: -310, y: 0 }
+          }
+        };
+      }
+
+      function normalizeNode(node) {
+        return {
+          id: String(node && node.id ? node.id : ("node_" + Math.random().toString(36).slice(2, 8))),
+          title: String(node && node.title ? node.title : "Knoten"),
+          desc: String((node && node.desc) || ""),
+          details: String((node && node.details) || ""),
+          bullets: Array.isArray(node && node.bullets) ? node.bullets.map(String) : [],
+          literature: String((node && node.literature) || ""),
+          color: COLOR_MAP[node && node.color] ? node.color : "blue",
+          isFavorite: Boolean(node && node.isFavorite),
+          children: Array.isArray(node && node.children) ? node.children.map(normalizeNode) : []
+        };
+      }
+
+      function normalizeState(raw) {
+        if (!raw || typeof raw !== "object" || !raw.tree || typeof raw.tree !== "object") {
+          return createDefaultData();
+        }
+        var t = raw.tree;
+        var normalizedTree = {
+          id: "root",
+          title: String(t.title || "Hauptthema"),
+          desc: String(t.desc || ""),
+          details: String(t.details || ""),
+          bullets: Array.isArray(t.bullets) ? t.bullets.map(String) : [],
+          literature: String(t.literature || ""),
+          color: COLOR_MAP[t.color] ? t.color : "blue",
+          isFavorite: Boolean(t.isFavorite),
+          leftBranches: Array.isArray(t.leftBranches) ? t.leftBranches.map(normalizeNode) : [],
+          rightBranches: Array.isArray(t.rightBranches) ? t.rightBranches.map(normalizeNode) : []
+        };
+        var pos = raw.positions && typeof raw.positions === "object" ? Object.assign({}, raw.positions) : {};
+        return { tree: normalizedTree, positions: pos };
+      }
+
+      function persistState() {
+        var payload = {
+          tree: state.tree,
+          positions: state.positions
+        };
+        if (isEmbedded) {
+          try {
+            global.parent.postMessage({ channel: "studyhub", type: "state:set", state: payload }, "*");
+          } catch (_e) {}
+        } else {
+          try {
+            global.localStorage.setItem(standaloneKey, JSON.stringify(payload));
+          } catch (_e2) {}
+        }
+        sendSearchIndex();
+      }
+
+      function loadStandaloneState() {
+        try {
+          var raw = global.localStorage.getItem(standaloneKey);
+          return raw ? JSON.parse(raw) : {};
+        } catch (_e) {
+          return {};
+        }
+      }
+
+      function flattenNodes() {
+        var list = [];
+        if (!state.tree) return list;
+        list.push({ node: state.tree, parentId: null, side: "root" });
+
+        function walk(arr, parentId, side) {
+          for (var i = 0; i < arr.length; i++) {
+            var n = arr[i];
+            list.push({ node: n, parentId: parentId, side: side });
+            if (n.children && n.children.length > 0) {
+              walk(n.children, n.id, side);
+            }
+          }
+        }
+        walk(state.tree.leftBranches || [], "root", "left");
+        walk(state.tree.rightBranches || [], "root", "right");
+        return list;
+      }
+
+      function findNodeEntry(nodeId) {
+        var all = flattenNodes();
+        for (var i = 0; i < all.length; i++) {
+          if (all[i].node.id === nodeId) return all[i];
+        }
+        return null;
+      }
+
+      function removeNodeRecursive(arr, targetId) {
+        for (var i = 0; i < arr.length; i++) {
+          if (arr[i].id === targetId) {
+            arr.splice(i, 1);
+            return true;
+          }
+          if (arr[i].children && removeNodeRecursive(arr[i].children, targetId)) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      function generateNodeId() {
+        return "node_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+      }
+
+      function measureLeaves(node) {
+        var kids = node.children || [];
+        if (kids.length === 0) return 1;
+        var sum = 0;
+        for (var i = 0; i < kids.length; i++) {
+          sum += measureLeaves(kids[i]);
+        }
+        return sum;
+      }
+
+      function computeAutoPositions(treeObj) {
+        var spacingX = 310;
+        var slotY = 120;
+        var pos = { root: { x: 0, y: 0 } };
+
+        function layoutSide(branches, dir) {
+          var totalLeaves = 0;
+          for (var i = 0; i < branches.length; i++) {
+            totalLeaves += measureLeaves(branches[i]);
+          }
+          var curY = -(totalLeaves * slotY) / 2;
+
+          function placeList(nodes, depthX, startY) {
+            var y = startY;
+            for (var j = 0; j < nodes.length; j++) {
+              var n = nodes[j];
+              var span = measureLeaves(n) * slotY;
+              var midY = y + span / 2;
+              pos[n.id] = { x: depthX, y: Math.round(midY) };
+              if (n.children && n.children.length > 0) {
+                placeList(n.children, depthX + dir * spacingX, y);
+              }
+              y += span;
+            }
+          }
+
+          placeList(branches, dir * spacingX, curY);
+        }
+
+        layoutSide(treeObj.rightBranches || [], 1);
+        layoutSide(treeObj.leftBranches || [], -1);
+        return pos;
+      }
+
+      function autoArrangeNodes(saveAndToast) {
+        if (!state.tree) return;
+        state.positions = computeAutoPositions(state.tree);
+        render();
+        centerView();
+        if (saveAndToast) {
+          persistState();
+          showToast("📐 Mindmap automatisch angeordnet.");
+        }
+      }
+
+      function updateTransform() {
+        if (dom.canvasLayer) {
+          dom.canvasLayer.style.transform = "translate(" + panX + "px, " + panY + "px) scale(" + scale + ")";
+        }
+      }
+
+      function centerView() {
+        if (!dom.canvasContainer) return;
+        var cW = dom.canvasContainer.clientWidth || 800;
+        var cH = dom.canvasContainer.clientHeight || 500;
+        var rootEl = document.getElementById("node_root");
+        var rPos = state.positions.root || { x: 0, y: 0 };
+        var rW = rootEl ? rootEl.offsetWidth : 210;
+        var rH = rootEl ? rootEl.offsetHeight : 76;
+
+        scale = 1.0;
+        panX = cW / 2 - rPos.x - rW / 2;
+        panY = cH / 2 - rPos.y - rH / 2;
+        updateTransform();
+      }
+
+      function panToNode(nodeId) {
+        var el = document.getElementById("node_" + nodeId);
+        if (!el || !dom.canvasContainer) return;
+        var cW = dom.canvasContainer.clientWidth || 800;
+        var cH = dom.canvasContainer.clientHeight || 500;
+        var nX = parseFloat(el.style.left) || 0;
+        var nY = parseFloat(el.style.top) || 0;
+        var nW = el.offsetWidth || 190;
+        var nH = el.offsetHeight || 70;
+        panX = cW / 2 - (nX + nW / 2) * scale;
+        panY = cH / 2 - (nY + nH / 2) * scale;
+        updateTransform();
+      }
+
+      function createNodeElement(entry) {
+        var node = entry.node;
+        var isRoot = node.id === "root";
+        var div = document.createElement("div");
+        div.id = "node_" + node.id;
+        div.dataset.nodeId = node.id;
+        div.className = "mindmap-node" + (isRoot ? " is-root" : "");
+
+        var pos = state.positions[node.id] || { x: isRoot ? 0 : (entry.side === "left" ? -310 : 310), y: 0 };
+        div.style.left = pos.x + "px";
+        div.style.top = pos.y + "px";
+        if (!isRoot) {
+          div.style.setProperty("--node-color", COLOR_MAP[node.color] || "var(--accent)");
+        }
+
+        if (searchHitIds.indexOf(node.id) !== -1) {
+          div.classList.add("is-search-hit");
+          if (currentSearchIdx >= 0 && searchHitIds[currentSearchIdx] === node.id) {
+            div.classList.add("is-search-current");
+          }
+        }
+
+        var header = document.createElement("div");
+        header.className = "node-header";
+        if (node.isFavorite) {
+          var fav = document.createElement("span");
+          fav.className = "node-fav";
+          fav.textContent = "⭐";
+          header.appendChild(fav);
+        }
+        var titleEl = document.createElement("span");
+        titleEl.className = "node-title";
+        titleEl.textContent = node.title;
+        header.appendChild(titleEl);
+        div.appendChild(header);
+
+        if (node.desc) {
+          var descEl = document.createElement("p");
+          descEl.className = "node-desc";
+          descEl.textContent = node.desc;
+          div.appendChild(descEl);
+        }
+
+        var footer = document.createElement("div");
+        footer.className = "node-footer";
+
+        if (isRoot) {
+          var addL = document.createElement("button");
+          addL.type = "button";
+          addL.className = "node-quick-btn";
+          addL.textContent = "+ Links";
+          addL.title = "Neuen Zweig links anlegen";
+          addL.addEventListener("click", function (e) {
+            e.stopPropagation();
+            openCreateModal("root", "left");
+          });
+
+          var addR = document.createElement("button");
+          addR.type = "button";
+          addR.className = "node-quick-btn";
+          addR.textContent = "+ Rechts";
+          addR.title = "Neuen Zweig rechts anlegen";
+          addR.addEventListener("click", function (e) {
+            e.stopPropagation();
+            openCreateModal("root", "right");
+          });
+
+          footer.appendChild(addL);
+          footer.appendChild(addR);
+        } else {
+          var childInfo = document.createElement("span");
+          var cnt = (node.children || []).length;
+          childInfo.textContent = cnt > 0 ? ("🌿 " + cnt) : "•";
+
+          var addChildBtn = document.createElement("button");
+          addChildBtn.type = "button";
+          addChildBtn.className = "node-quick-btn";
+          addChildBtn.textContent = "+";
+          addChildBtn.title = "Unterknoten hinzufügen";
+          addChildBtn.addEventListener("click", function (e) {
+            e.stopPropagation();
+            openCreateModal(node.id, entry.side);
+          });
+
+          footer.appendChild(childInfo);
+          footer.appendChild(addChildBtn);
+        }
+
+        div.appendChild(footer);
+
+        div.addEventListener("pointerdown", function (e) {
+          if (e.button !== 0 || e.target.closest("button")) return;
+          e.stopPropagation();
+          draggedNodeId = node.id;
+          didDragMove = false;
+          dragStartClient = { x: e.clientX, y: e.clientY };
+          var curX = parseFloat(div.style.left) || 0;
+          var curY = parseFloat(div.style.top) || 0;
+          dragOffset = {
+            x: (e.clientX - panX) / scale - curX,
+            y: (e.clientY - panY) / scale - curY
+          };
+          div.classList.add("is-dragging");
+        });
+
+        div.addEventListener("click", function (e) {
+          if (e.target.closest("button")) return;
+          if (suppressNextClickNodeId === node.id) {
+            suppressNextClickNodeId = null;
+            return;
+          }
+          openDetailModal(node.id);
+        });
+
+        return div;
+      }
+
+      function renderLines() {
+        if (!dom.connectionsSvg || !state.tree) return;
+        dom.connectionsSvg.textContent = "";
+
+        function drawConnection(childNode, parentId, side) {
+          var pEl = document.getElementById("node_" + parentId);
+          var cEl = document.getElementById("node_" + childNode.id);
+          if (!pEl || !cEl) return;
+
+          var pX = parseFloat(pEl.style.left) || 0;
+          var pY = parseFloat(pEl.style.top) || 0;
+          var pW = pEl.offsetWidth;
+          var pH = pEl.offsetHeight;
+
+          var cX = parseFloat(cEl.style.left) || 0;
+          var cY = parseFloat(cEl.style.top) || 0;
+          var cW = cEl.offsetWidth;
+          var cH = cEl.offsetHeight;
+
+          var startX, startY, endX, endY;
+          if (side === "left") {
+            startX = pX;
+            startY = pY + pH / 2;
+            endX = cX + cW;
+            endY = cY + cH / 2;
+          } else {
+            startX = pX + pW;
+            startY = pY + pH / 2;
+            endX = cX;
+            endY = cY + cH / 2;
+          }
+
+          var dx = Math.max(40, Math.abs(endX - startX) * 0.5);
+          var cx1 = side === "left" ? startX - dx : startX + dx;
+          var cx2 = side === "left" ? endX + dx : endX - dx;
+
+          var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          path.setAttribute("d", "M " + startX + " " + startY + " C " + cx1 + " " + startY + ", " + cx2 + " " + endY + ", " + endX + " " + endY);
+          path.setAttribute("fill", "none");
+          path.setAttribute("stroke", COLOR_MAP[childNode.color] || COLOR_MAP.blue);
+          path.setAttribute("stroke-width", "2.2");
+          path.setAttribute("stroke-linecap", "round");
+          path.setAttribute("opacity", "0.72");
+          dom.connectionsSvg.appendChild(path);
+
+          var kids = childNode.children || [];
+          for (var i = 0; i < kids.length; i++) {
+            drawConnection(kids[i], childNode.id, side);
+          }
+        }
+
+        var left = state.tree.leftBranches || [];
+        var right = state.tree.rightBranches || [];
+        for (var i = 0; i < left.length; i++) drawConnection(left[i], "root", "left");
+        for (var j = 0; j < right.length; j++) drawConnection(right[j], "root", "right");
+      }
+
+      function render() {
+        if (!dom.nodesLayer || !state.tree) return;
+        dom.nodesLayer.textContent = "";
+        var all = flattenNodes();
+        for (var i = 0; i < all.length; i++) {
+          dom.nodesLayer.appendChild(createNodeElement(all[i]));
+        }
+        if (dom.nodeCountBadge) {
+          dom.nodeCountBadge.textContent = all.length + (all.length === 1 ? " Knoten" : " Knoten");
+        }
+        requestAnimationFrame(renderLines);
+      }
+
+      function openDetailModal(nodeId) {
+        var entry = findNodeEntry(nodeId);
+        if (!entry) return;
+        var node = entry.node;
+        activeDetailNodeId = nodeId;
+
+        dom.detailTitle.textContent = (node.isFavorite ? "⭐ " : "") + node.title;
+        dom.detailBadges.textContent = "";
+        var sideBadge = document.createElement("span");
+        sideBadge.className = "badge";
+        sideBadge.textContent = entry.side === "root" ? "Zentrum" : (entry.side === "left" ? "Linker Zweig" : "Rechter Zweig");
+        dom.detailBadges.appendChild(sideBadge);
+
+        if (node.isFavorite) {
+          var favBadge = document.createElement("span");
+          favBadge.className = "badge";
+          favBadge.textContent = "Favorit";
+          dom.detailBadges.appendChild(favBadge);
+        }
+
+        dom.detailText.textContent = node.details || node.desc || "Keine zusätzlichen Details hinterlegt.";
+
+        dom.detailBullets.textContent = "";
+        if (node.bullets && node.bullets.length > 0) {
+          for (var i = 0; i < node.bullets.length; i++) {
+            var li = document.createElement("li");
+            li.textContent = node.bullets[i];
+            dom.detailBullets.appendChild(li);
+          }
+        } else {
+          var emptyLi = document.createElement("li");
+          emptyLi.style.color = "var(--text-muted)";
+          emptyLi.textContent = "Keine Aufzählungspunkte";
+          dom.detailBullets.appendChild(emptyLi);
+        }
+
+        dom.detailLiterature.textContent = node.literature || "Keine Literatur angegeben.";
+        dom.detailDeleteBtn.hidden = nodeId === "root";
+        dom.detailDialog.showModal();
+      }
+
+      function openCreateModal(parentId, defaultSide) {
+        dom.editDialogTitle.textContent = "Neuen Knoten hinzufügen";
+        dom.formNodeId.value = "";
+        dom.formParentId.value = parentId || "root";
+        dom.formTitle.value = "";
+        dom.formDesc.value = "";
+        dom.formDetails.value = "";
+        dom.formBullets.value = "";
+        dom.formLiterature.value = "";
+
+        var parentEntry = findNodeEntry(parentId || "root");
+        dom.formColor.value = (parentEntry && parentEntry.node.id !== "root") ? parentEntry.node.color : "blue";
+        dom.formSide.value = defaultSide === "left" ? "left" : "right";
+        dom.formSideField.hidden = (parentId && parentId !== "root");
+        dom.formFavorite.checked = false;
+
+        dom.editDialog.showModal();
+        dom.formTitle.focus();
+      }
+
+      function openEditModal(nodeId) {
+        var entry = findNodeEntry(nodeId);
+        if (!entry) return;
+        var node = entry.node;
+
+        dom.editDialogTitle.textContent = "Knoten bearbeiten";
+        dom.formNodeId.value = node.id;
+        dom.formParentId.value = entry.parentId || "root";
+        dom.formTitle.value = node.title || "";
+        dom.formDesc.value = node.desc || "";
+        dom.formDetails.value = node.details || "";
+        dom.formBullets.value = (node.bullets || []).join("\n");
+        dom.formLiterature.value = node.literature || "";
+        dom.formColor.value = COLOR_MAP[node.color] ? node.color : "blue";
+        dom.formSide.value = entry.side === "left" ? "left" : "right";
+        dom.formSideField.hidden = true;
+        dom.formFavorite.checked = Boolean(node.isFavorite);
+
+        dom.editDialog.showModal();
+        dom.formTitle.focus();
+      }
+
+      function saveNodeFromForm(e) {
+        e.preventDefault();
+        var title = dom.formTitle.value.trim();
+        if (!title) {
+          showToast("Bitte einen Titel eingeben.", true);
+          return;
+        }
+
+        var bullets = dom.formBullets.value
+          .split(/\r?\n/)
+          .map(function (line) { return line.trim(); })
+          .filter(Boolean);
+
+        var nodeId = dom.formNodeId.value.trim();
+        var parentId = dom.formParentId.value.trim() || "root";
+        var side = dom.formSide.value === "left" ? "left" : "right";
+        var color = COLOR_MAP[dom.formColor.value] ? dom.formColor.value : "blue";
+
+        if (!nodeId) {
+          var newId = generateNodeId();
+          var newNode = {
+            id: newId,
+            title: title,
+            desc: dom.formDesc.value.trim(),
+            details: dom.formDetails.value.trim(),
+            bullets: bullets,
+            literature: dom.formLiterature.value.trim(),
+            color: color,
+            isFavorite: dom.formFavorite.checked,
+            children: []
+          };
+
+          var parentEntry = findNodeEntry(parentId);
+          var pPos = state.positions[parentId] || { x: 0, y: 0 };
+
+          if (!parentEntry || parentId === "root") {
+            var targetList = side === "left" ? state.tree.leftBranches : state.tree.rightBranches;
+            var offsetIdx = targetList.length;
+            targetList.push(newNode);
+            state.positions[newId] = {
+              x: pPos.x + (side === "left" ? -310 : 310),
+              y: pPos.y + (offsetIdx === 0 ? 0 : (offsetIdx % 2 === 1 ? 110 : -110) * Math.ceil(offsetIdx / 2))
+            };
+          } else {
+            var effectiveSide = parentEntry.side === "left" ? "left" : "right";
+            var siblingCount = (parentEntry.node.children || []).length;
+            parentEntry.node.children.push(newNode);
+            state.positions[newId] = {
+              x: pPos.x + (effectiveSide === "left" ? -310 : 310),
+              y: pPos.y + siblingCount * 110
+            };
+          }
+          showToast("Knoten hinzugefügt.");
+        } else {
+          var existing = findNodeEntry(nodeId);
+          if (existing) {
+            existing.node.title = title;
+            existing.node.desc = dom.formDesc.value.trim();
+            existing.node.details = dom.formDetails.value.trim();
+            existing.node.bullets = bullets;
+            existing.node.literature = dom.formLiterature.value.trim();
+            existing.node.color = color;
+            existing.node.isFavorite = dom.formFavorite.checked;
+            showToast("Knoten gespeichert.");
+          }
+        }
+
+        dom.editDialog.close();
+        render();
+        persistState();
+      }
+
+      function deleteNodeById(nodeId) {
+        if (!nodeId || nodeId === "root") return;
+        var entry = findNodeEntry(nodeId);
+        if (!entry) return;
+        if (!global.confirm("Knoten „" + entry.node.title + "“ und alle Unterknoten löschen?")) {
+          return;
+        }
+        removeNodeRecursive(state.tree.leftBranches, nodeId);
+        removeNodeRecursive(state.tree.rightBranches, nodeId);
+        delete state.positions[nodeId];
+        dom.detailDialog.close();
+        render();
+        persistState();
+        showToast("Knoten gelöscht.");
+      }
+
+      function exportMindmapJson() {
+        var payload = {
+          format: "studyhub-mindmap",
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          tree: state.tree,
+          positions: state.positions
+        };
+        var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "mindmap.json";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        showToast("Mindmap als JSON exportiert.");
+      }
+
+      function importMindmapJson(file) {
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          try {
+            var parsed = JSON.parse(String(reader.result || "{}"));
+            if (!parsed || !parsed.tree || typeof parsed.tree !== "object") {
+              throw new Error("Kein gültiges Mindmap-Format (tree fehlt).");
+            }
+            var normalized = normalizeState(parsed);
+            state.tree = normalized.tree;
+            var hasPos = parsed.positions && Object.keys(parsed.positions).length > 0;
+            state.positions = hasPos ? normalized.positions : computeAutoPositions(state.tree);
+            render();
+            centerView();
+            persistState();
+            showToast("Mindmap importiert.");
+          } catch (err) {
+            showToast("Import fehlgeschlagen: " + (err && err.message ? err.message : "Ungültige Datei"), true);
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      /* StudyHub Search Bridge */
+      function sendSearchIndex() {
+        if (!isEmbedded || !state.tree) return;
+        var all = flattenNodes();
+        var parts = [];
+        for (var i = 0; i < all.length; i++) {
+          var n = all[i].node;
+          parts.push(n.title, n.desc, n.details, (n.bullets || []).join(" "), n.literature);
+        }
+        var text = parts.filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+        try {
+          global.parent.postMessage({ channel: "studyhub", type: "search:index", text: text }, "*");
+        } catch (_e) {}
+      }
+
+      function postSearchMatches() {
+        if (!isEmbedded) return;
+        try {
+          global.parent.postMessage({
+            channel: "studyhub",
+            type: "search:matches",
+            count: searchHitIds.length,
+            index: currentSearchIdx
+          }, "*");
+        } catch (_e) {}
+      }
+
+      function applySearchHighlight(query) {
+        var trimmed = String(query || "").trim().toLowerCase();
+        searchHitIds = [];
+        currentSearchIdx = -1;
+
+        if (trimmed) {
+          var tokens = trimmed.split(/\s+/).filter(Boolean);
+          var all = flattenNodes();
+          for (var i = 0; i < all.length; i++) {
+            var n = all[i].node;
+            var hay = [n.title, n.desc, n.details, (n.bullets || []).join(" "), n.literature].join(" ").toLowerCase();
+            var match = true;
+            for (var t = 0; t < tokens.length; t++) {
+              if (hay.indexOf(tokens[t]) === -1) {
+                match = false;
+                break;
+              }
+            }
+            if (match) searchHitIds.push(n.id);
+          }
+        }
+
+        if (searchHitIds.length > 0) {
+          currentSearchIdx = 0;
+          panToNode(searchHitIds[0]);
+        }
+        render();
+        postSearchMatches();
+      }
+
+      function stepSearchMatch(delta) {
+        if (searchHitIds.length === 0) return;
+        currentSearchIdx = ((currentSearchIdx + (Number(delta) || 1)) % searchHitIds.length + searchHitIds.length) % searchHitIds.length;
+        panToNode(searchHitIds[currentSearchIdx]);
+        render();
+        postSearchMatches();
+      }
+
+      function applyIncomingInit(incomingState, theme) {
+        if (theme) applyTheme(theme);
+        var normalized = normalizeState(incomingState);
+        state.tree = normalized.tree;
+        state.positions = normalized.positions;
+        if (!state.positions || Object.keys(state.positions).length === 0) {
+          state.positions = computeAutoPositions(state.tree);
+        }
+        render();
+        if (!hasCenteredOnce) {
+          hasCenteredOnce = true;
+          setTimeout(centerView, 20);
+        }
+        sendSearchIndex();
+      }
+
+      function bindEvents() {
+        dom.addLeftBtn.addEventListener("click", function () { openCreateModal("root", "left"); });
+        dom.addRightBtn.addEventListener("click", function () { openCreateModal("root", "right"); });
+        dom.autoLayoutBtn.addEventListener("click", function () { autoArrangeNodes(true); });
+
+        dom.exportJsonBtn.addEventListener("click", exportMindmapJson);
+        dom.importJsonBtn.addEventListener("click", function () {
+          dom.importJsonInput.value = "";
+          dom.importJsonInput.click();
+        });
+        dom.importJsonInput.addEventListener("change", function () {
+          if (dom.importJsonInput.files && dom.importJsonInput.files[0]) {
+            importMindmapJson(dom.importJsonInput.files[0]);
+          }
+        });
+
+        dom.zoomInBtn.addEventListener("click", function () {
+          scale = Math.min(scale * 1.2, 2.5);
+          updateTransform();
+        });
+        dom.zoomOutBtn.addEventListener("click", function () {
+          scale = Math.max(scale * 0.83, 0.25);
+          updateTransform();
+        });
+        dom.centerViewBtn.addEventListener("click", centerView);
+
+        /* Pan & Drag */
+        dom.canvasContainer.addEventListener("pointerdown", function (e) {
+          if (e.button !== 0 || e.target.closest(".mindmap-node") || e.target.closest("button")) return;
+          isPanning = true;
+          panStart = { x: e.clientX - panX, y: e.clientY - panY };
+          dom.canvasContainer.classList.add("is-panning");
+        });
+
+        global.addEventListener("pointermove", function (e) {
+          if (isPanning) {
+            panX = e.clientX - panStart.x;
+            panY = e.clientY - panStart.y;
+            updateTransform();
+          } else if (draggedNodeId) {
+            var dist = Math.hypot(e.clientX - dragStartClient.x, e.clientY - dragStartClient.y);
+            if (dist > 5) {
+              didDragMove = true;
+            }
+            var el = document.getElementById("node_" + draggedNodeId);
+            if (el) {
+              var nx = Math.round((e.clientX - panX) / scale - dragOffset.x);
+              var ny = Math.round((e.clientY - panY) / scale - dragOffset.y);
+              el.style.left = nx + "px";
+              el.style.top = ny + "px";
+              state.positions[draggedNodeId] = { x: nx, y: ny };
+              requestAnimationFrame(renderLines);
+            }
+          }
+        });
+
+        global.addEventListener("pointerup", function () {
+          if (isPanning) {
+            isPanning = false;
+            dom.canvasContainer.classList.remove("is-panning");
+          }
+          if (draggedNodeId) {
+            var el = document.getElementById("node_" + draggedNodeId);
+            if (el) el.classList.remove("is-dragging");
+            if (didDragMove) {
+              suppressNextClickNodeId = draggedNodeId;
+              persistState();
+            }
+            draggedNodeId = null;
+            didDragMove = false;
+          }
+        });
+
+        dom.canvasContainer.addEventListener("wheel", function (e) {
+          e.preventDefault();
+          var rect = dom.canvasContainer.getBoundingClientRect();
+          var mX = e.clientX - rect.left;
+          var mY = e.clientY - rect.top;
+          var factor = e.deltaY < 0 ? 1.12 : 0.89;
+          var nextScale = Math.min(Math.max(scale * factor, 0.25), 2.5);
+          panX = mX - (mX - panX) * (nextScale / scale);
+          panY = mY - (mY - panY) * (nextScale / scale);
+          scale = nextScale;
+          updateTransform();
+        }, { passive: false });
+
+        /* Dialogs */
+        dom.closeDetailBtn.addEventListener("click", function () { dom.detailDialog.close(); });
+        dom.detailEditBtn.addEventListener("click", function () {
+          var id = activeDetailNodeId;
+          dom.detailDialog.close();
+          openEditModal(id);
+        });
+        dom.detailAddChildBtn.addEventListener("click", function () {
+          var entry = findNodeEntry(activeDetailNodeId);
+          var side = entry && entry.side === "left" ? "left" : "right";
+          var parentId = activeDetailNodeId || "root";
+          dom.detailDialog.close();
+          openCreateModal(parentId, side);
+        });
+        dom.detailDeleteBtn.addEventListener("click", function () {
+          deleteNodeById(activeDetailNodeId);
+        });
+
+        dom.closeEditBtn.addEventListener("click", function () { dom.editDialog.close(); });
+        dom.cancelEditBtn.addEventListener("click", function () { dom.editDialog.close(); });
+        dom.nodeForm.addEventListener("submit", saveNodeFromForm);
+
+        [dom.detailDialog, dom.editDialog].forEach(function (dlg) {
+          dlg.addEventListener("click", function (e) {
+            if (e.target === dlg) dlg.close();
+          });
+        });
+
+        /* StudyHub postMessage Listener */
+        global.addEventListener("message", function (event) {
+          var msg = event && event.data;
+          if (!msg || (msg.channel !== "studyhub" && msg.channel !== "lernhub")) return;
+          if (msg.type === "init") {
+            applyIncomingInit(msg.state, msg.theme);
+          } else if (msg.type === "theme" && msg.theme) {
+            applyTheme(msg.theme);
+          } else if (msg.type === "search:highlight") {
+            applySearchHighlight(msg.query);
+          } else if (msg.type === "search:step") {
+            stepSearchMatch(msg.delta);
+          }
+        });
+      }
+
+      function boot() {
+        cacheDom();
+        bindEvents();
+
+        var prefersDark = global.matchMedia && global.matchMedia("(prefers-color-scheme: dark)").matches;
+        if (isEmbedded) {
+          applyTheme(prefersDark ? "dark" : "light");
+          try {
+            global.parent.postMessage({ channel: "studyhub", type: "ready" }, "*");
+          } catch (_e) {}
+          setTimeout(function () {
+            if (!state.tree) {
+              applyIncomingInit(loadStandaloneState(), prefersDark ? "dark" : "light");
+            }
+          }, 400);
+        } else {
+          applyIncomingInit(loadStandaloneState(), prefersDark ? "dark" : "light");
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", boot);
+      } else {
+        boot();
+      }
+    })(window);
+  </script>
+</body>
+</html>

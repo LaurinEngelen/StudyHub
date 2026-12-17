@@ -55,6 +55,8 @@
     dom.tabContextMenu = document.getElementById("tabContextMenu");
     dom.addTabDialog = document.getElementById("addTabDialog");
     dom.closeAddTabDialogBtn = document.getElementById("closeAddTabDialogBtn");
+    dom.addMindmapTabBtn = document.getElementById("addMindmapTabBtn");
+    dom.addDocsTabBtn = document.getElementById("addDocsTabBtn");
     dom.importDropzone = document.getElementById("importDropzone");
     dom.importFilesInput = document.getElementById("importFilesInput");
     dom.linkPageFilesBtn = document.getElementById("linkPageFilesBtn");
@@ -797,6 +799,10 @@
       menuBtn.textContent = "⋯";
       menuBtn.addEventListener("click", function (e) {
         e.stopPropagation();
+        if (!dom.tabContextMenu.hidden && contextTargetTabId === tab.id) {
+          closeTabContextMenu();
+          return;
+        }
         var rect = menuBtn.getBoundingClientRect();
         openTabContextMenu(tab.id, rect.left, rect.bottom + 4);
       });
@@ -876,6 +882,9 @@
     rightBtn.disabled = idx >= resolvedTabs.length - 1;
 
     dom.tabContextMenu.hidden = false;
+    if (dom.stage) {
+      dom.stage.classList.add("is-blocked");
+    }
 
     var menuRect = dom.tabContextMenu.getBoundingClientRect();
     var x = Math.min(clientX, window.innerWidth - menuRect.width - 8);
@@ -887,6 +896,9 @@
   function closeTabContextMenu() {
     dom.tabContextMenu.hidden = true;
     contextTargetTabId = null;
+    if (dom.stage) {
+      dom.stage.classList.remove("is-blocked");
+    }
   }
 
   function moveTabByOffset(tabId, offset) {
@@ -1216,6 +1228,47 @@
     showToast(checkboxes.length + " Seite(n) aus pages/ hinzugefügt.");
   }
 
+  var BUILTIN_TOOL_TABS = {
+    mindmap: {
+      baseId: "mindmap",
+      baseTitle: "Mindmap",
+      src: "pages/_mindmap.html"
+    },
+    documents: {
+      baseId: "dokumente",
+      baseTitle: "Dokumente",
+      src: "pages/_dokumente.html"
+    }
+  };
+
+  function addBuiltInToolTab(toolKey) {
+    var spec = BUILTIN_TOOL_TABS[toolKey];
+    if (!spec) {
+      return;
+    }
+    var id = Storage.uniqueTabId(spec.baseId, resolvedTabs.concat(meta.customTabs));
+    var numMatch = id.match(/-(\d+)$/);
+    var title = numMatch ? (spec.baseTitle + " " + numMatch[1]) : spec.baseTitle;
+
+    meta.customTabs.push({
+      id: id,
+      title: title,
+      type: "html-file",
+      src: spec.src
+    });
+    if (meta.tabOrder.length > 0 && meta.tabOrder.indexOf(id) === -1) {
+      meta.tabOrder.push(id);
+    }
+
+    persistMeta();
+    syncResolvedTabs();
+    activateTab(id, false);
+    if (dom.addTabDialog.open) {
+      dom.addTabDialog.close();
+    }
+    showToast("Tab „" + title + "“ hinzugefügt.");
+  }
+
   /* ========================================================================
      Settings, Backup & Export
      ======================================================================== */
@@ -1423,6 +1476,16 @@
     dom.closeAddTabDialogBtn.addEventListener("click", function () {
       dom.addTabDialog.close();
     });
+    if (dom.addMindmapTabBtn) {
+      dom.addMindmapTabBtn.addEventListener("click", function () {
+        addBuiltInToolTab("mindmap");
+      });
+    }
+    if (dom.addDocsTabBtn) {
+      dom.addDocsTabBtn.addEventListener("click", function () {
+        addBuiltInToolTab("documents");
+      });
+    }
 
     dom.importFilesInput.addEventListener("change", function () {
       if (dom.importFilesInput.files && dom.importFilesInput.files.length > 0) {
@@ -1551,8 +1614,24 @@
       handleContextMenuAction(item.dataset.action);
     });
 
-    document.addEventListener("click", function (e) {
-      if (!dom.tabContextMenu.hidden && !dom.tabContextMenu.contains(e.target)) {
+    document.addEventListener("pointerdown", function (e) {
+      if (
+        !dom.tabContextMenu.hidden &&
+        !dom.tabContextMenu.contains(e.target) &&
+        !e.target.closest(".tab-menu-btn")
+      ) {
+        closeTabContextMenu();
+      }
+    });
+
+    global.addEventListener("blur", function () {
+      if (!dom.tabContextMenu.hidden) {
+        closeTabContextMenu();
+      }
+    });
+
+    global.addEventListener("resize", function () {
+      if (!dom.tabContextMenu.hidden) {
         closeTabContextMenu();
       }
     });

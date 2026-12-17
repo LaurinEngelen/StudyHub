@@ -11,6 +11,8 @@ Ein schlankes, komplett unabhängiges HTML/CSS/JS-Framework (ohne externe Biblio
 - [assets/hub-modules.js](assets/hub-modules.js) – Erweiterbare Modul-Registry (`html-file`, `html-embedded`, später z. B. Mindmaps/Editoren)
 - [assets/hub.js](assets/hub.js) – Tab-Leiste, Inline-Umbenennung, Drag & Drop, `postMessage`-Bridge
 - [pages/_vorlage.html](pages/_vorlage.html) – Vorlage für neue Lern-HTMLs mit fertiger Theme- & Speicher-Bridge (im Hub unsichtbar)
+- [pages/_mindmap.html](pages/_mindmap.html) – Integrierte lokale Mindmap-Seite (Knoten, Details, Auto-Layout, JSON-Export/Import)
+- [pages/_dokumente.html](pages/_dokumente.html) – Integrierte lokale Dokumentenverwaltung (PDF, Markdown, Bilder, CSV, Text)
 - [AGENT_LERNSEITEN.md](AGENT_LERNSEITEN.md) – Verbindliche Anleitung für KI-Agenten zum Erstellen neuer Lernseiten
 - [update-hubs.ps1](update-hubs.ps1) & [StudyHubs-aktualisieren.bat](StudyHubs-aktualisieren.bat) – 1-Klick-Updater für alle Kurs-Kopien
 
@@ -25,13 +27,14 @@ Ein schlankes, komplett unabhängiges HTML/CSS/JS-Framework (ohne externe Biblio
 
 ---
 
-## Neue Lern-HTMLs modular hinzufügen
+## Neue Lern-HTMLs & Werkzeuge modular hinzufügen
 
-Du hast drei Möglichkeiten, neue Seiten einzubinden:
+Du hast vier Möglichkeiten, neue Seiten oder Werkzeuge einzubinden:
 
-1. **Per Drag & Drop (am schnellsten):** Ziehe eine `.html`-Datei direkt auf das StudyHub-Fenster. Die Seite wird lokal in IndexedDB gespeichert und sofort als neuer Tab geöffnet.
-2. **Über den Ordner `pages/` einlesen:** Lege neue Lern-HTMLs in den Unterordner `pages/`, klicke im Hub auf **+ Tab** und wähle unter *2. Datei(en) oder Ordner aus `pages/` verknüpfen* einzelne Dateien oder den gesamten `pages`-Ordner aus. Alle neuen HTML-Dateien (außer Dateien mit `_` am Anfang beim Ordner-Scan) werden erkannt und als relative Tabs verknüpft.
-3. **Fest über `hub.config.js`:** Trage neue Dateien aus `pages/` unter `tabs` in [hub.config.js](hub.config.js) ein – oder lade unter **⚙ Einstellungen** eine fertig generierte `hub.config.js` herunter und ersetze die alte Datei im Ordner.
+1. **Mindmap oder Dokumentenverwaltung über `+ Tab`:** Klicke oben auf **+ Tab** und wähle unter *1. Mindmap oder Dokumentenverwaltung erstellen* einfach **Mindmap** oder **Dokumentenverwaltung**. Jeder erstellte Tab speichert seinen Zustand lokal und isoliert in diesem Hub.
+2. **Per Drag & Drop (am schnellsten für HTML-Seiten):** Ziehe eine `.html`-Datei direkt auf das StudyHub-Fenster. Die Seite wird lokal in IndexedDB gespeichert und sofort als neuer Tab geöffnet.
+3. **Über den Ordner `pages/` einlesen:** Lege neue Lern-HTMLs in den Unterordner `pages/`, klicke im Hub auf **+ Tab** und wähle unter *3. Datei(en) oder Ordner aus `pages/` verknüpfen* einzelne Dateien oder den gesamten `pages`-Ordner aus. Alle neuen HTML-Dateien (außer Dateien mit `_` am Anfang beim Ordner-Scan) werden erkannt und als relative Tabs verknüpft.
+4. **Fest über `hub.config.js`:** Trage neue Dateien aus `pages/` unter `tabs` in [hub.config.js](hub.config.js) ein – oder lade unter **⚙ Einstellungen** eine fertig generierte `hub.config.js` herunter und ersetze die alte Datei im Ordner.
 
 ### Tabs verwalten
 - **Tab umbenennen:** Doppelklick auf den Tab-Namen, `F2` drücken oder über das `⋯`-Menü / Rechtsklick → *Tab umbenennen*.

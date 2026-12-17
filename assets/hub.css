@@ -8,19 +8,19 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Light Mode Palette (Warm Paper + Academic Teal) */
-  --bg-app: #f7f7f5;
-  --bg-header: #ffffff;
-  --bg-surface: #ffffff;
-  --bg-surface-muted: #efefec;
-  --bg-hover: #eaeae6;
-  --bg-active-tab: #f7f7f5;
+  --bg-app: #eaeae6;
+  --bg-header: #f4f4f1;
+  --bg-surface: #f4f4f1;
+  --bg-surface-muted: #e2e2dd;
+  --bg-hover: #dadad4;
+  --bg-active-tab: #eaeae6;
 
   --text-primary: #1a1c1e;
   --text-secondary: #545960;
   --text-muted: #6e747c;
 
-  --border-subtle: #e2e3df;
-  --border-strong: #c8cac4;
+  --border-subtle: #d3d4ce;
+  --border-strong: #b6b8b0;
 
   --accent: #1b6b7a;
   --accent-hover: #155663;
@@ -464,6 +464,10 @@ button {
   background-color: var(--bg-app);
 }
 
+.hub-stage.is-blocked {
+  pointer-events: none;
+}
+
 .tab-panel {
   display: none;
   width: 100%;
@@ -829,6 +833,61 @@ button {
   flex-shrink: 0;
 }
 
+.tool-tab-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tool-tab-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  text-align: left;
+  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.1s ease;
+}
+
+.tool-tab-card:hover {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+}
+
+.tool-tab-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background-color: var(--accent-soft);
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.tool-tab-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tool-tab-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.tool-tab-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.3;
+}
+
 /* ==========================================================================
    Toast Notifications
    ========================================================================== */
@@ -916,5 +975,9 @@ button {
   .tab-item {
     max-width: 150px;
     min-width: 60px;
+  }
+
+  .tool-tab-grid {
+    grid-template-columns: 1fr;
   }
 }

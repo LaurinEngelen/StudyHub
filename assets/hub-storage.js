@@ -256,8 +256,31 @@
   function savePageState(hubKey, tabId, state) {
     var cleanState = state && typeof state === "object" && !Array.isArray(state) ? state : {};
     var key = pageKey(hubKey, tabId);
+    var serialized = "";
     try {
-      global.localStorage.setItem(key, JSON.stringify(cleanState));
+      serialized = JSON.stringify(cleanState);
+    } catch (_serErr) {
+      return Promise.resolve(false);
+    }
+
+    if (serialized.length > 200000) {
+      try {
+        global.localStorage.removeItem(key);
+      } catch (_ignoreLarge) {
+        // ignore
+      }
+      return idbPut(STORE_STATES, {
+        key: key,
+        state: cleanState,
+        updatedAt: Date.now()
+      }).catch(function () {
+        return false;
+      });
+    }
+
+    try {
+      global.localStorage.setItem(key, serialized);
+      idbDelete(STORE_STATES, key).catch(function () {});
       return Promise.resolve(true);
     } catch (_quotaErr) {
       // Fallback auf IndexedDB bei großem Seitenzustand
