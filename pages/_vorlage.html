@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Neue Lernseite</title>
+  <style>
+    :root {
+      --bg: #f7f7f5;
+      --surface: #ffffff;
+      --surface-muted: #efefec;
+      --text: #1a1c1e;
+      --text-secondary: #545960;
+      --border: #e2e3df;
+      --accent: #1b6b7a;
+      --accent-soft: rgba(27, 107, 122, 0.1);
+      --ok: #166534;
+      --ok-soft: rgba(22, 101, 52, 0.11);
+      --warn: #9a3412;
+      --warn-soft: rgba(154, 52, 18, 0.11);
+      --danger: #b42318;
+      --danger-soft: rgba(180, 35, 24, 0.11);
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --radius: 10px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #141517;
+      --surface: #1f2226;
+      --surface-muted: #26292e;
+      --text: #eceef0;
+      --text-secondary: #a8afb8;
+      --border: #2e3238;
+      --accent: #5eb8c9;
+      --accent-soft: rgba(94, 184, 201, 0.14);
+      --ok: #4ade80;
+      --ok-soft: rgba(74, 222, 128, 0.14);
+      --warn: #fb923c;
+      --warn-soft: rgba(251, 146, 60, 0.14);
+      --danger: #f07167;
+      --danger-soft: rgba(240, 113, 103, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    img, svg, canvas {
+      max-width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    body {
+      margin: 0;
+      padding: 0 20px 56px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+      background-color: var(--bg);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: var(--content-max, 1200px);
+      margin: 20px auto 0;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      min-width: 0;
+      overflow-wrap: break-word;
+      scroll-margin-top: 16px; /* Sprunglinks verdecken die Überschrift nicht */
+    }
+
+    h1, h2, h3 {
+      margin-top: 0;
+      letter-spacing: -0.01em;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      margin-bottom: 6px;
+    }
+
+    p {
+      margin: 0 0 12px;
+      color: var(--text-secondary);
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    input[type="text"],
+    textarea,
+    select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background-color: var(--bg);
+      color: var(--text);
+      font: inherit;
+    }
+
+    button {
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background-color: var(--surface-muted);
+      color: var(--text);
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    button.primary {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    [data-theme="dark"] button.primary {
+      color: #0e1416;
+    }
+
+    code {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background-color: var(--surface-muted);
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+    }
+
+    pre {
+      margin: 0 0 12px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background-color: var(--bg);
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      overflow-x: auto;
+    }
+
+    /* ---------- Standard-Bausteine für Lerninhalte ---------- */
+    .callout {
+      padding: 12px 14px;
+      margin: 12px 0;
+      border-radius: 8px;
+      border-left: 4px solid var(--accent);
+      background-color: var(--accent-soft);
+      min-width: 0;
+    }
+    .callout-info { border-left-color: var(--accent); background-color: var(--accent-soft); }
+    .callout-warn { border-left-color: var(--warn); background-color: var(--warn-soft); }
+    .callout-ok { border-left-color: var(--ok); background-color: var(--ok-soft); }
+    .callout strong { display: block; margin-bottom: 4px; color: var(--text); }
+    .callout p { color: var(--text); }
+
+    .figure-box {
+      margin: 14px 0;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background-color: var(--bg);
+      min-width: 0;
+    }
+    .figure-caption {
+      margin-top: 10px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin: 12px 0;
+    }
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background-color: var(--bg);
+      min-width: 0;
+    }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .slider-val {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .live-explain {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: var(--surface-muted);
+      font-size: 14px;
+      color: var(--text);
+    }
+
+    details.check-box {
+      margin: 10px 0;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background-color: var(--bg);
+    }
+    details.check-box summary {
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+    }
+    details.check-box[open] summary {
+      margin-bottom: 8px;
+      color: var(--accent);
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin: 12px 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      text-align: left;
+    }
+    th {
+      background-color: var(--surface-muted);
+      font-weight: 600;
+    }
+
+    /* ---------- Inhaltsangabe als Sidebox links ---------- */
+    /* Der Inhalt bleibt immer mittig – die Sidebox liegt links im freien Rand daneben */
+    .page-layout { --content-max: 1200px; --toc-w: clamp(168px, 13.5vw, 230px); --toc-gap: 20px; }
+    .toc-side {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 40;
+      width: min(290px, 86vw);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 16px 12px 24px;
+      background-color: var(--surface);
+      border-right: 1px solid var(--border);
+      box-shadow: 4px 0 18px rgba(0, 0, 0, 0.18);
+      transform: translateX(-105%);
+      visibility: hidden;
+      transition: transform 0.2s ease, visibility 0s linear 0.2s;
+      scrollbar-width: thin;
+    }
+    .toc-side.open { transform: none; visibility: visible; transition: transform 0.2s ease, visibility 0s; }
+    .toc-side .toc-title {
+      margin: 2px 8px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+    .toc-nav { display: flex; flex-direction: column; gap: 1px; }
+    .toc-nav a {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      min-width: 0;
+      padding: 5px 8px 5px 6px;
+      border-left: 3px solid transparent;
+      border-radius: 6px;
+      font-size: 13.5px;
+      line-height: 1.35;
+      color: var(--text-secondary);
+      text-decoration: none;
+      overflow-wrap: anywhere;
+    }
+    .toc-nav a .toc-num {
+      flex: 0 0 1.7em;
+      text-align: right;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      opacity: 0.75;
+    }
+    .toc-nav a .toc-txt { flex: 1 1 auto; min-width: 0; }
+    .toc-nav a:hover { color: var(--text); background-color: var(--surface-muted); }
+    .toc-nav a.active {
+      color: var(--accent);
+      font-weight: 600;
+      border-left-color: var(--accent);
+      background-color: var(--accent-soft);
+    }
+    .toc-toggle {
+      position: fixed;
+      left: 12px;
+      bottom: 12px;
+      z-index: 41;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+    }
+    .toc-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 39;
+      background-color: rgba(0, 0, 0, 0.35);
+    }
+    .toc-backdrop.show { display: block; }
+    @media (min-width: 1200px) {
+      /* links und rechts gleich viel Platz reservieren, damit der Inhalt genau mittig bleibt */
+      .page-layout > .container { max-width: min(var(--content-max), calc(100% - 2 * (var(--toc-w) + var(--toc-gap)))); }
+      .toc-side {
+        top: 20px;
+        bottom: auto;
+        left: max(16px, calc(50% - var(--content-max) / 2 - var(--toc-gap) - var(--toc-w)));
+        z-index: 30;
+        width: var(--toc-w);
+        max-height: calc(100vh - 40px);
+        padding: 14px 8px 16px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: none;
+        transform: none;
+        visibility: visible;
+        transition: none;
+      }
+      .toc-toggle, .toc-backdrop { display: none !important; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .toc-side { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-layout">
+    <aside class="toc-side" id="toc-side" aria-label="Inhaltsübersicht">
+      <div class="toc-title">Thema · Inhalt</div>
+      <nav class="toc-nav">
+        <a href="#sec-start"><span class="toc-num">1</span><span class="toc-txt">Überblick &amp; Bausteine</span></a>
+        <a href="#sec-labor"><span class="toc-num">2</span><span class="toc-txt">Grafik &amp; Regler</span></a>
+        <a href="#sec-check"><span class="toc-num">3</span><span class="toc-txt">Selbsttest &amp; Notizen</span></a>
+      </nav>
+    </aside>
+
+    <main class="container">
+      <!-- Abschnitt 1: Einstieg & Callouts -->
+      <section class="card" id="sec-start">
+        <h1>Vorlage für neue Lernseiten</h1>
+        <p>Diese Datei funktioniert sowohl im Lernhub-Framework als auch direkt per Doppelklick. Alle Elemente mit <code>data-persist="..."</code> speichern ihren Zustand automatisch.</p>
+
+        <div class="callout callout-info">
+          <strong>Alltagsbeispiel / Merke</strong>
+          <p>Nutze <code>.callout.callout-info</code> für anschauliche Vergleiche oder wichtige Merksätze.</p>
+        </div>
+
+        <div class="callout callout-warn">
+          <strong>Typische Stolperfalle</strong>
+          <p>Nutze <code>.callout.callout-warn</code>, um vor häufigen Denkfehlern zu warnen.</p>
+        </div>
+      </section>
+
+      <!-- Abschnitt 2: Beschreibende Grafik + interaktiver Schieberegler -->
+      <section class="card" id="sec-labor">
+        <h2>Grafik &amp; Schieberegler (Muster)</h2>
+        <div class="controls-grid">
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="demoSlider">Beispiel-Parameter</label>
+              <span id="demoVal" class="slider-val">50 %</span>
+            </div>
+            <input id="demoSlider" type="range" min="10" max="100" step="5" value="50" data-persist="demo_slider">
+          </div>
+        </div>
+        <div class="figure-box">
+          <svg viewBox="0 0 600 120" style="width: 100%; height: auto; display: block;" role="img" aria-label="Beispiel-Grafik">
+            <rect x="40" y="42" width="520" height="24" rx="6" fill="var(--surface-muted)" stroke="var(--border)" />
+            <rect id="demoBar" x="40" y="42" width="260" height="24" rx="6" fill="var(--accent)" />
+            <text x="300" y="96" text-anchor="middle" font-size="13" fill="var(--text-secondary)">Kurzes Label in der Grafik</text>
+          </svg>
+          <p class="figure-caption">Bildunterschrift: Kurze Erklärung direkt unter der Grafik.</p>
+        </div>
+        <div id="demoExplain" class="live-explain">Was passiert gerade? Aktueller Wert: 50 %.</div>
+      </section>
+
+      <!-- Abschnitt 3: Selbsttest & eigene Notizen -->
+      <section class="card" id="sec-check">
+        <h2>Selbsttest &amp; Notizen</h2>
+        <details class="check-box" data-persist="demo_check_1">
+          <summary>Kurz-Check: Warum nutzt diese Vorlage <code>data-persist</code>?</summary>
+          <p>Damit Eingaben, Reglerstände und geöffnete Selbsttests im Lernhub automatisch gespeichert bleiben.</p>
+        </details>
+        <textarea data-persist="notizen" rows="5" placeholder="Hier Notizen eintragen – werden automatisch gespeichert ..."></textarea>
+      </section>
+    </main>
+  </div>
+
+  <button type="button" class="toc-toggle" id="toc-toggle" aria-controls="toc-side" aria-expanded="false">☰ Inhalt</button>
+  <div class="toc-backdrop" id="toc-backdrop"></div>
+
+  <script>
+    /* lernhub:bridge */
+    (function (global) {
+      "use strict";
+
+      var isEmbedded = global.parent && global.parent !== global;
+      var standaloneKey = "lernhub-standalone::" + (global.location.pathname || "page").toLowerCase();
+      var state = {};
+      var isReady = false;
+      var readyCallbacks = [];
+      var themeCallbacks = [];
+      var fallbackTimer = null;
+
+      function readStandaloneState() {
+        try {
+          var raw = global.localStorage.getItem(standaloneKey);
+          return raw ? JSON.parse(raw) : {};
+        } catch (_err) {
+          return {};
+        }
+      }
+
+      function writeStandaloneState(next) {
+        try {
+          global.localStorage.setItem(standaloneKey, JSON.stringify(next));
+        } catch (_err) {
+          // ignore
+        }
+      }
+
+      function applyTheme(theme) {
+        var normalized = theme === "dark" ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", normalized);
+        for (var i = 0; i < themeCallbacks.length; i++) {
+          try { themeCallbacks[i](normalized); } catch (_err) {}
+        }
+      }
+
+      function applyPersistedDom() {
+        var els = document.querySelectorAll("[data-persist]");
+        for (var i = 0; i < els.length; i++) {
+          var el = els[i];
+          var key = el.getAttribute("data-persist");
+          if (!key || !Object.prototype.hasOwnProperty.call(state, key)) {
+            continue;
+          }
+          var val = state[key];
+          if (el.tagName === "DETAILS") {
+            el.open = Boolean(val);
+          } else if (el.type === "checkbox") {
+            el.checked = Boolean(val);
+          } else if (el.type === "radio") {
+            el.checked = (el.value === val);
+          } else {
+            el.value = val != null ? String(val) : "";
+          }
+        }
+      }
+
+      function bindAutoPersist() {
+        function handleFieldEvent(event) {
+          var el = event.target;
+          if (!el || !el.getAttribute) {
+            return;
+          }
+          var key = el.getAttribute("data-persist");
+          if (!key) {
+            return;
+          }
+          var val;
+          if (el.tagName === "DETAILS") {
+            val = el.open;
+          } else if (el.type === "checkbox") {
+            val = el.checked;
+          } else if (el.type === "radio") {
+            if (!el.checked) return;
+            val = el.value;
+          } else {
+            val = el.value;
+          }
+          api.set(key, val);
+        }
+
+        document.addEventListener("input", handleFieldEvent, true);
+        document.addEventListener("change", handleFieldEvent, true);
+        document.addEventListener("toggle", handleFieldEvent, true);
+      }
+
+      function markReady(initialState, theme) {
+        if (fallbackTimer) {
+          clearTimeout(fallbackTimer);
+          fallbackTimer = null;
+        }
+        state = initialState && typeof initialState === "object" ? Object.assign({}, initialState) : {};
+        applyTheme(theme);
+        applyPersistedDom();
+
+        var firstInit = !isReady;
+        isReady = true;
+        if (firstInit) {
+          while (readyCallbacks.length > 0) {
+            var cb = readyCallbacks.shift();
+            try { cb(api.getAll()); } catch (_err) {}
+          }
+        }
+      }
+
+      var api = {
+        ready: function (cb) {
+          if (typeof cb !== "function") return;
+          if (isReady) {
+            cb(api.getAll());
+          } else {
+            readyCallbacks.push(cb);
+          }
+        },
+        get: function (key, fallback) {
+          return Object.prototype.hasOwnProperty.call(state, key) ? state[key] : fallback;
+        },
+        set: function (key, value) {
+          state[key] = value;
+          if (isEmbedded) {
+            var patch = {};
+            patch[key] = value;
+            try {
+              global.parent.postMessage({ channel: "lernhub", type: "state:patch", patch: patch }, "*");
+            } catch (_err) {}
+          } else {
+            writeStandaloneState(state);
+          }
+        },
+        getAll: function () {
+          return Object.assign({}, state);
+        },
+        setAll: function (nextState) {
+          state = nextState && typeof nextState === "object" ? Object.assign({}, nextState) : {};
+          applyPersistedDom();
+          if (isEmbedded) {
+            try {
+              global.parent.postMessage({ channel: "lernhub", type: "state:set", state: state }, "*");
+            } catch (_err) {}
+          } else {
+            writeStandaloneState(state);
+          }
+        },
+        suggestTitle: function (title) {
+          if (!isEmbedded || typeof title !== "string") return;
+          try {
+            global.parent.postMessage({ channel: "lernhub", type: "title:suggest", title: title }, "*");
+          } catch (_err) {}
+        },
+        onThemeChange: function (cb) {
+          if (typeof cb === "function") {
+            themeCallbacks.push(cb);
+          }
+        }
+      };
+
+      global.Lernhub = api;
+      bindAutoPersist();
+
+      global.addEventListener("message", function (event) {
+        var msg = event && event.data;
+        if (!msg || msg.channel !== "lernhub") {
+          return;
+        }
+        if (msg.type === "init") {
+          markReady(msg.state, msg.theme);
+        } else if (msg.type === "theme" && msg.theme) {
+          applyTheme(msg.theme);
+        }
+      });
+
+      function boot() {
+        if (isEmbedded) {
+          try {
+            global.parent.postMessage({ channel: "lernhub", type: "ready" }, "*");
+          } catch (_err) {}
+          fallbackTimer = setTimeout(function () {
+            if (!isReady) {
+              var sysDark = global.matchMedia && global.matchMedia("(prefers-color-scheme: dark)").matches;
+              markReady(readStandaloneState(), sysDark ? "dark" : "light");
+            }
+          }, 350);
+        } else {
+          var prefersDark = global.matchMedia && global.matchMedia("(prefers-color-scheme: dark)").matches;
+          markReady(readStandaloneState(), prefersDark ? "dark" : "light");
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", boot);
+      } else {
+        boot();
+      }
+    })(window);
+  </script>
+  <script>
+    /* Inhaltsangabe als Sidebox links: aktiven Abschnitt markieren;
+       unter 1200px Breite klappt sie über den Knopf „☰ Inhalt“ von links herein */
+    (function tocSide() {
+      var side = document.getElementById("toc-side"), btn = document.getElementById("toc-toggle"), back = document.getElementById("toc-backdrop");
+      var links = document.querySelectorAll(".toc-nav a"), map = {};
+      for (var i = 0; i < links.length; i++) map[links[i].getAttribute("href").slice(1)] = links[i];
+      var wide = window.matchMedia ? window.matchMedia("(min-width: 1200px)") : null;
+      function isWide() { return !!(wide && wide.matches); }
+      function setOpen(open, focusBtn) {
+        if (!side) return;
+        side.classList.toggle("open", open);
+        if (back) back.classList.toggle("show", open);
+        if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+        if (open) {
+          var a = side.querySelector("a.active") || links[0];
+          if (a) { try { a.focus({ preventScroll: true }); } catch (_e) { a.focus(); } }
+        } else if (focusBtn && btn) btn.focus();
+      }
+      if (btn) btn.addEventListener("click", function () { setOpen(!side.classList.contains("open")); });
+      if (back) back.addEventListener("click", function () { setOpen(false); });
+      document.addEventListener("keydown", function (e) {
+        if ((e.key === "Escape" || e.key === "Esc") && side && side.classList.contains("open")) setOpen(false, true);
+      });
+      for (var j = 0; j < links.length; j++) links[j].addEventListener("click", function () { if (!isWide()) setOpen(false); });
+      if (wide) {
+        var onWide = function () { if (isWide()) setOpen(false); };
+        if (wide.addEventListener) wide.addEventListener("change", onWide); else if (wide.addListener) wide.addListener(onWide);
+      }
+      if (!("IntersectionObserver" in window)) return;
+      var obs = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (!en.isIntersecting) return;
+          var a = map[en.target.id];
+          if (!a) return;
+          for (var k = 0; k < links.length; k++) links[k].classList.remove("active");
+          a.classList.add("active");
+          if (side && side.scrollHeight > side.clientHeight + 1) {
+            var d = a.getBoundingClientRect().top - side.getBoundingClientRect().top;
+            side.scrollTop += d - side.clientHeight / 2 + a.offsetHeight / 2;
+          }
+        });
+      }, { rootMargin: "-35% 0px -60% 0px" });
+      Object.keys(map).forEach(function (id) { var sec = document.getElementById(id); if (sec) obs.observe(sec); });
+    })();
+
+    /* Beispiel-Bindung für den Schieberegler (bei Bedarf durch eigene Logik ersetzen) */
+    (function initDemoSlider() {
+      var slider = document.getElementById("demoSlider");
+      var valEl = document.getElementById("demoVal");
+      var barEl = document.getElementById("demoBar");
+      var expEl = document.getElementById("demoExplain");
+      if (!slider || !valEl || !barEl || !expEl) return;
+      function update() {
+        var v = Number(slider.value) || 50;
+        valEl.textContent = v + " %";
+        barEl.setAttribute("width", String(Math.round(520 * (v / 100))));
+        expEl.textContent = "Was passiert gerade? Der Balken steht bei " + v + " % der Gesamtbreite.";
+      }
+      slider.addEventListener("input", update);
+      if (window.Lernhub && typeof window.Lernhub.ready === "function") {
+        window.Lernhub.ready(update);
+      } else {
+        update();
+      }
+    })();
+  </script>
+</body>
+</html>

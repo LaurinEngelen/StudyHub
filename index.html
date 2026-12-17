@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mein Lernhub</title>
+  <link rel="stylesheet" href="assets/hub.css">
+</head>
+<body>
+  <header class="hub-header">
+    <!-- Links: Hub-Logo & Hub-Titel (in den Einstellungen änderbar) -->
+    <div class="hub-brand">
+      <span class="hub-logo" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path>
+        </svg>
+      </span>
+      <div class="hub-title-wrap">
+        <h1 id="hubTitleDisplay" class="hub-title">Mein Lernhub</h1>
+      </div>
+    </div>
+
+    <div class="header-divider" aria-hidden="true"></div>
+
+    <!-- Mitte: Modulare Tab-Leiste + Hinzufügen -->
+    <nav class="tabs-nav" aria-label="Lernseiten">
+      <div id="tabsList" class="tabs-scroll" role="tablist" aria-label="Geöffnete Lernseiten"></div>
+      <button id="addTabBtn" class="add-tab-btn" type="button" title="Lernseite hinzufügen (oder HTML-Datei per Drag &amp; Drop hineinziehen)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 5v14"></path>
+          <path d="M5 12h14"></path>
+        </svg>
+        <span class="add-tab-label">Tab</span>
+      </button>
+    </nav>
+
+    <!-- Ganz rechts: Einstellungen & Light/Dark Toggle -->
+    <div class="hub-actions">
+      <button id="settingsBtn" class="icon-btn" type="button" aria-label="Hub-Einstellungen &amp; Sicherung" title="Hub-Einstellungen &amp; Sicherung">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+
+      <button id="themeToggleBtn" class="icon-btn theme-toggle-btn" type="button" aria-label="Dark Mode aktivieren" aria-pressed="false" title="Hell / Dunkel umschalten">
+        <svg id="themeIconSun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2"></path>
+          <path d="M12 20v2"></path>
+          <path d="m4.93 4.93 1.41 1.41"></path>
+          <path d="m17.66 17.66 1.41 1.41"></path>
+          <path d="M2 12h2"></path>
+          <path d="M20 12h2"></path>
+          <path d="m6.34 17.66-1.41 1.41"></path>
+          <path d="m19.07 4.93-1.41 1.41"></path>
+        </svg>
+        <svg id="themeIconMoon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Hauptbereich für geladene Tabs -->
+  <main id="stage" class="hub-stage">
+    <div id="emptyState" class="empty-state" hidden>
+      <div class="empty-state-card">
+        <div class="empty-state-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="12" y1="18" x2="12" y2="12"></line>
+            <line x1="9" y1="15" x2="15" y2="15"></line>
+          </svg>
+        </div>
+        <h2>Noch keine Lernseiten geöffnet</h2>
+        <p>Ziehe eine HTML-Datei direkt in dieses Fenster oder füge eine Seite aus deinem Kurs-Ordner hinzu.</p>
+        <div class="btn-row" style="justify-content: center;">
+          <button id="emptyAddTabBtn" class="btn btn-primary" type="button">Lernseite hinzufügen</button>
+          <button id="emptyRestoreBtn" class="btn" type="button" hidden>Ausgeblendete Tabs anzeigen</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Globales Drag & Drop Overlay (liegt beim Ziehen über den iframes) -->
+  <div id="dropOverlay" class="drop-overlay" hidden>
+    <div class="drop-overlay-box">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+        <polyline points="17 8 12 3 7 8"></polyline>
+        <line x1="12" y1="3" x2="12" y2="15"></line>
+      </svg>
+      <h2>HTML-Lernseite ablegen</h2>
+      <p>Die Datei wird als neuer Tab hinzugefügt und lokal gespeichert.</p>
+    </div>
+  </div>
+
+  <!-- Tab-Kontextmenü -->
+  <div id="tabContextMenu" class="context-menu" role="menu" aria-label="Tab-Aktionen" hidden>
+    <button class="context-menu-item" type="button" role="menuitem" data-action="rename">Tab umbenennen</button>
+    <button class="context-menu-item" type="button" role="menuitem" data-action="reload">Seite neu laden</button>
+    <div class="context-menu-sep" role="separator"></div>
+    <button class="context-menu-item" type="button" role="menuitem" data-action="move-left">Nach links verschieben</button>
+    <button class="context-menu-item" type="button" role="menuitem" data-action="move-right">Nach rechts verschieben</button>
+    <div class="context-menu-sep" role="separator"></div>
+    <button class="context-menu-item" type="button" role="menuitem" data-action="reset-state">Seiten-Zustand zurücksetzen</button>
+    <button class="context-menu-item is-danger" type="button" role="menuitem" data-action="remove">Tab entfernen</button>
+  </div>
+
+  <!-- Dialog: Modulare Lernseite hinzufügen -->
+  <dialog id="addTabDialog" class="hub-dialog" aria-labelledby="addTabDialogTitle">
+    <div class="dialog-head">
+      <h2 id="addTabDialogTitle">Lernseite hinzufügen</h2>
+      <button id="closeAddTabDialogBtn" class="icon-btn" type="button" aria-label="Dialog schließen">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <!-- Option 1: Datei importieren -->
+      <section class="dialog-section">
+        <h3>1. HTML-Datei(en) direkt importieren</h3>
+        <p class="dialog-section-desc">Ideal für einzelne HTML-Seiten von überall. Eine Kopie wird sicher im Browser-Speicher dieses Hubs abgelegt.</p>
+        <label id="importDropzone" class="dropzone-inline" for="importFilesInput">
+          <strong>HTML-Datei(en) auswählen oder hierher ziehen</strong>
+          <span class="dialog-section-desc" style="margin: 0;">Unterstützt .html und .htm (auch mehrere gleichzeitig)</span>
+          <input id="importFilesInput" type="file" accept=".html,.htm" multiple hidden>
+        </label>
+      </section>
+
+      <!-- Option 2: Datei(en) oder Ordner aus pages/ verknüpfen -->
+      <section class="dialog-section">
+        <h3>2. Datei(en) oder Ordner aus <code>pages/</code> verknüpfen</h3>
+        <p class="dialog-section-desc">Wenn du neue Lern-HTMLs im Unterordner <code>pages/</code> abgelegt hast, wähle hier einzelne Dateien oder den gesamten Ordner aus, um sie als relative Tabs einzubinden.</p>
+        <div class="btn-row">
+          <button id="linkPageFilesBtn" class="btn" type="button">Datei(en) auswählen …</button>
+          <input id="linkPageFilesInput" type="file" accept=".html,.htm" multiple hidden>
+          <button id="scanPagesBtn" class="btn" type="button">Ordner „pages“ auswählen …</button>
+          <input id="scanFolderInput" type="file" webkitdirectory directory multiple hidden>
+        </div>
+        <div id="scanResultsBox" hidden>
+          <p id="scanSummary" class="dialog-section-desc" style="margin: 10px 0 6px;"></p>
+          <div id="scanResultsList" class="scan-list"></div>
+          <div class="btn-row" style="margin-top: 10px;">
+            <button id="addScannedBtn" class="btn btn-primary" type="button">Ausgewählte Tabs hinzufügen</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </dialog>
+
+  <!-- Dialog: Hub-Einstellungen & Backup -->
+  <dialog id="settingsDialog" class="hub-dialog" aria-labelledby="settingsDialogTitle">
+    <div class="dialog-head">
+      <h2 id="settingsDialogTitle">Hub-Einstellungen &amp; Sicherung</h2>
+      <button id="closeSettingsDialogBtn" class="icon-btn" type="button" aria-label="Dialog schließen">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <section class="dialog-section">
+        <h3>Hub-Name</h3>
+        <p class="dialog-section-desc">Lege hier den Namen für diesen Lernhub fest.</p>
+        <form id="settingsHubTitleForm" class="btn-row" style="align-items: center;">
+          <input id="settingsHubTitleInput" class="text-input" type="text" maxlength="80" style="flex: 1; min-width: 180px;" required>
+          <button class="btn btn-primary" type="submit">Speichern</button>
+        </form>
+      </section>
+
+      <section id="hiddenTabsSection" class="dialog-section" hidden>
+        <h3>Ausgeblendete Standard-Tabs</h3>
+        <p class="dialog-section-desc">Diese Tabs stammen aus <code>hub.config.js</code> und wurden im Hub ausgeblendet.</p>
+        <div id="hiddenTabsList" class="hidden-tabs-list"></div>
+      </section>
+
+      <section class="dialog-section">
+        <h3>Konfiguration &amp; Datensicherung</h3>
+        <p class="dialog-section-desc">Sichere alle Lernstände und importierten Seiten als JSON oder lade eine aktualisierte <code>hub.config.js</code> für diesen Kurs-Ordner herunter.</p>
+        <div class="btn-row">
+          <button id="downloadConfigBtn" class="btn" type="button">hub.config.js herunterladen</button>
+          <button id="exportBackupBtn" class="btn" type="button">Backup exportieren (.json)</button>
+          <button id="importBackupBtn" class="btn" type="button">Backup importieren …</button>
+          <input id="importBackupInput" type="file" accept=".json" hidden>
+        </div>
+      </section>
+
+      <section class="dialog-section">
+        <h3>Zustände zurücksetzen</h3>
+        <p class="dialog-section-desc">Löscht gespeicherte Lernstände (Checklisten, Notizen, Lernkarten-Fortschritt) aller Tabs in diesem Hub. Deine Tabs bleiben erhalten.</p>
+        <button id="resetAllStatesBtn" class="btn btn-danger" type="button">Alle Seiten-Zustände zurücksetzen</button>
+      </section>
+    </div>
+  </dialog>
+
+  <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Klassische Scripts in fester Reihenfolge (funktioniert direkt über file:// ohne Server) -->
+  <script src="hub.config.js"></script>
+  <script src="assets/hub-storage.js"></script>
+  <script src="assets/hub-modules.js"></script>
+  <script src="assets/hub.js"></script>
+</body>
+</html>

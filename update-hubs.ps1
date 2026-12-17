@@ -1,0 +1,151 @@
+﻿<#
+.SYNOPSIS
+    Synchronisiert Framework-Dateien aus diesem Master-Lernhub in alle Kurs-Lernhubs.
+.DESCRIPTION
+    Findet alle Ordner mit einer hub.config.js unter den angegebenen Suchpfaden,
+    vergleicht nur die Framework-Dateien per SHA-256-Hash und kopiert ausschließlich
+    geänderte oder fehlende Dateien. hub.config.js und eigene Lernseiten unter pages/
+    bleiben unberührt.
+#>
+[CmdletBinding()]
+param(
+    [string[]]$SearchRoots = @(
+        'C:\Users\lauri\Meine Ablage\Privat\Bildungsweg\Studium\Semester 7'
+    ),
+    [switch]$DryRun,
+    [switch]$Force
+)
+
+$ErrorActionPreference = 'Stop'
+
+$MasterRoot = $PSScriptRoot.TrimEnd('\', '/')
+$FrameworkFiles = @(
+    'index.html',
+    'assets\hub.css',
+    'assets\hub.js',
+    'assets\hub-storage.js',
+    'assets\hub-modules.js',
+    'AGENT_LERNSEITEN.md',
+    'pages\_vorlage.html'
+)
+
+Write-Host ""
+Write-Host "=== Lernhub Framework-Update ===" -ForegroundColor Cyan
+Write-Host "Master-Ordner: $MasterRoot"
+
+# 1. Master-Dateien prüfen und Hashes berechnen
+$MasterHashes = @{}
+foreach ($relPath in $FrameworkFiles) {
+    $fullMaster = Join-Path $MasterRoot $relPath
+    if (-not (Test-Path -LiteralPath $fullMaster -PathType Leaf)) {
+        Write-Error "Master-Datei fehlt: $fullMaster"
+        exit 1
+    }
+    $MasterHashes[$relPath] = (Get-FileHash -LiteralPath $fullMaster -Algorithm SHA256).Hash
+}
+
+# 2. Ziel-Lernhubs über hub.config.js suchen (Master selbst überspringen)
+$HubDirs = New-Object System.Collections.Generic.List[string]
+$Seen = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+$Seen.Add($MasterRoot) | Out-Null
+
+foreach ($root in $SearchRoots) {
+    if (-not (Test-Path -LiteralPath $root -PathType Container)) {
+        Write-Warning "Suchpfad nicht gefunden: $root"
+        continue
+    }
+    $configs = Get-ChildItem -LiteralPath $root -Recurse -Filter 'hub.config.js' -File -ErrorAction SilentlyContinue
+    foreach ($cfg in $configs) {
+        $dir = $cfg.DirectoryName.TrimEnd('\', '/')
+        if ($Seen.Add($dir)) {
+            $HubDirs.Add($dir)
+        }
+    }
+}
+
+if ($HubDirs.Count -eq 0) {
+    Write-Host "Keine Ziel-Lernhubs unter den Suchpfaden gefunden." -ForegroundColor Yellow
+    exit 0
+}
+
+Write-Host ("Gefundene Kurs-Lernhubs: " + $HubDirs.Count)
+Write-Host ""
+
+# 3. Änderungen pro Lernhub ermitteln
+$PendingByHub = @()
+$TotalPendingFiles = 0
+
+foreach ($hubDir in $HubDirs) {
+    $changes = @()
+    foreach ($relPath in $FrameworkFiles) {
+        $targetPath = Join-Path $hubDir $relPath
+        if (-not (Test-Path -LiteralPath $targetPath -PathType Leaf)) {
+            $changes += [PSCustomObject]@{
+                RelPath = $relPath
+                Status  = 'NEU'
+            }
+        } else {
+            $targetHash = (Get-FileHash -LiteralPath $targetPath -Algorithm SHA256).Hash
+            if ($targetHash -ne $MasterHashes[$relPath]) {
+                $changes += [PSCustomObject]@{
+                    RelPath = $relPath
+                    Status  = 'GEÄNDERT'
+                }
+            }
+        }
+    }
+
+    if ($changes.Count -eq 0) {
+        Write-Host "[OK] $hubDir" -ForegroundColor Green
+        Write-Host "     Bereits aktuell."
+    } else {
+        Write-Host "[UPDATE] $hubDir" -ForegroundColor Yellow
+        foreach ($c in $changes) {
+            Write-Host ("     - [{0}] {1}" -f $c.Status, $c.RelPath)
+        }
+        $PendingByHub += [PSCustomObject]@{
+            HubDir  = $hubDir
+            Changes = $changes
+        }
+        $TotalPendingFiles += $changes.Count
+    }
+}
+
+Write-Host ""
+
+if ($TotalPendingFiles -eq 0) {
+    Write-Host "Alle Lernhubs sind bereits auf dem neuesten Stand." -ForegroundColor Green
+    exit 0
+}
+
+if ($DryRun) {
+    Write-Host ("DryRun aktiv: {0} Datei(en) in {1} Lernhub(s) würden aktualisiert. Es wurde nichts geändert." -f $TotalPendingFiles, $PendingByHub.Count) -ForegroundColor Cyan
+    exit 0
+}
+
+if (-not $Force) {
+    $answer = Read-Host "Änderungen in die oben genannten Lernhubs kopieren? (J/N)"
+    if ($answer -notmatch '^(j|ja|y|yes)$') {
+        Write-Host "Abgebrochen. Es wurden keine Dateien verändert." -ForegroundColor Yellow
+        exit 0
+    }
+}
+
+# 4. Nur geänderte oder fehlende Framework-Dateien kopieren
+$CopiedCount = 0
+foreach ($item in $PendingByHub) {
+    foreach ($c in $item.Changes) {
+        $src = Join-Path $MasterRoot $c.RelPath
+        $dst = Join-Path $item.HubDir $c.RelPath
+        $dstParent = Split-Path -Path $dst -Parent
+        if (-not (Test-Path -LiteralPath $dstParent -PathType Container)) {
+            New-Item -ItemType Directory -Path $dstParent -Force | Out-Null
+        }
+        Copy-Item -LiteralPath $src -Destination $dst -Force
+        $CopiedCount++
+    }
+}
+
+Write-Host ""
+Write-Host ("Fertig: {0} Datei(en) in {1} Lernhub(s) aktualisiert." -f $CopiedCount, $PendingByHub.Count) -ForegroundColor Green
+exit 0

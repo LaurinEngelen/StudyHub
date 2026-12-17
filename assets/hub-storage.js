@@ -1,0 +1,537 @@
+/**
+ * Lernhub Storage Layer
+ * ---------------------
+ * Verwaltet Metadaten (Hub-Name, Theme, Tab-Reihenfolge, Umbenennungen,
+ * benutzerdefinierte Tabs), den persistenten Zustand jeder Lernseite sowie
+ * importierte HTML-Dateien in IndexedDB (mit localStorage-Fallback).
+ *
+ * Alle Daten werden automatisch pro Kurs-Ordner getrennt gespeichert.
+ */
+(function (global) {
+  "use strict";
+
+  var DB_NAME = "LernhubFilesDB";
+  var DB_VERSION = 1;
+  var STORE_FILES = "files";
+  var STORE_STATES = "states";
+  var dbPromise = null;
+
+  function computeHubKey(config) {
+    if (config && typeof config.hubId === "string") {
+      var trimmed = config.hubId.trim();
+      if (trimmed && trimmed.toLowerCase() !== "auto") {
+        return "lernhub::id::" + trimmed;
+      }
+    }
+
+    var rawPath = "";
+    try {
+      rawPath = decodeURIComponent(global.location.pathname || "");
+    } catch (_err) {
+      rawPath = global.location.pathname || "";
+    }
+
+    var dir = rawPath.replace(/\\/g, "/").replace(/\/[^/]*$/, "").toLowerCase();
+    if (!dir) {
+      dir = "default";
+    }
+    return "lernhub::path::" + dir;
+  }
+
+  function safeJsonParse(raw, fallback) {
+    if (!raw || typeof raw !== "string") {
+      return fallback;
+    }
+    try {
+      return JSON.parse(raw);
+    } catch (_err) {
+      return fallback;
+    }
+  }
+
+  function getDefaultMeta(config) {
+    return {
+      version: 1,
+      hubTitle: (config && config.title) || "Mein Lernhub",
+      theme: null,
+      activeTabId: null,
+      tabOrder: [],
+      tabOverrides: {},
+      customTabs: []
+    };
+  }
+
+  function metaKey(hubKey) {
+    return hubKey + "::meta";
+  }
+
+  function pageKey(hubKey, tabId) {
+    return hubKey + "::page::" + tabId;
+  }
+
+  function fileFallbackKey(hubKey, tabId) {
+    return hubKey + "::file::" + tabId;
+  }
+
+  function loadMeta(hubKey, config) {
+    var base = getDefaultMeta(config);
+    try {
+      var parsed = safeJsonParse(global.localStorage.getItem(metaKey(hubKey)), null);
+      if (!parsed || typeof parsed !== "object") {
+        return base;
+      }
+      return {
+        version: 1,
+        hubTitle: typeof parsed.hubTitle === "string" && parsed.hubTitle.trim()
+          ? parsed.hubTitle
+          : base.hubTitle,
+        theme: parsed.theme === "light" || parsed.theme === "dark" ? parsed.theme : null,
+        activeTabId: typeof parsed.activeTabId === "string" ? parsed.activeTabId : null,
+        tabOrder: Array.isArray(parsed.tabOrder) ? parsed.tabOrder.slice() : [],
+        tabOverrides: parsed.tabOverrides && typeof parsed.tabOverrides === "object"
+          ? Object.assign({}, parsed.tabOverrides)
+          : {},
+        customTabs: Array.isArray(parsed.customTabs) ? parsed.customTabs.slice() : []
+      };
+    } catch (_err) {
+      return base;
+    }
+  }
+
+  function saveMeta(hubKey, meta) {
+    try {
+      global.localStorage.setItem(metaKey(hubKey), JSON.stringify(meta));
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function openDb() {
+    if (dbPromise) {
+      return dbPromise;
+    }
+    dbPromise = new Promise(function (resolve, reject) {
+      if (!global.indexedDB) {
+        reject(new Error("IndexedDB nicht verfügbar"));
+        return;
+      }
+      try {
+        var req = global.indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = function (event) {
+          var db = event.target.result;
+          if (!db.objectStoreNames.contains(STORE_FILES)) {
+            db.createObjectStore(STORE_FILES, { keyPath: "key" });
+          }
+          if (!db.objectStoreNames.contains(STORE_STATES)) {
+            db.createObjectStore(STORE_STATES, { keyPath: "key" });
+          }
+        };
+        req.onsuccess = function (event) {
+          resolve(event.target.result);
+        };
+        req.onerror = function () {
+          reject(req.error || new Error("IndexedDB konnte nicht geöffnet werden"));
+        };
+      } catch (err) {
+        reject(err);
+      }
+    });
+    return dbPromise;
+  }
+
+  function idbGet(storeName, key) {
+    return openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(storeName, "readonly");
+        var store = tx.objectStore(storeName);
+        var req = store.get(key);
+        req.onsuccess = function () {
+          resolve(req.result || null);
+        };
+        req.onerror = function () {
+          reject(req.error);
+        };
+      });
+    });
+  }
+
+  function idbPut(storeName, value) {
+    return openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(storeName, "readwrite");
+        var store = tx.objectStore(storeName);
+        var req = store.put(value);
+        req.onsuccess = function () {
+          resolve(true);
+        };
+        req.onerror = function () {
+          reject(req.error);
+        };
+      });
+    });
+  }
+
+  function idbDelete(storeName, key) {
+    return openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(storeName, "readwrite");
+        var store = tx.objectStore(storeName);
+        var req = store.delete(key);
+        req.onsuccess = function () {
+          resolve(true);
+        };
+        req.onerror = function () {
+          reject(req.error);
+        };
+      });
+    });
+  }
+
+  function loadPageStateSync(hubKey, tabId) {
+    try {
+      var parsed = safeJsonParse(global.localStorage.getItem(pageKey(hubKey, tabId)), null);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed;
+      }
+    } catch (_err) {
+      // ignore localStorage access issues
+    }
+    return null;
+  }
+
+  function loadPageState(hubKey, tabId) {
+    var syncState = loadPageStateSync(hubKey, tabId);
+    if (syncState !== null) {
+      return Promise.resolve(syncState);
+    }
+    return idbGet(STORE_STATES, pageKey(hubKey, tabId))
+      .then(function (record) {
+        return record && record.state && typeof record.state === "object" ? record.state : {};
+      })
+      .catch(function () {
+        return {};
+      });
+  }
+
+  function savePageState(hubKey, tabId, state) {
+    var cleanState = state && typeof state === "object" && !Array.isArray(state) ? state : {};
+    var key = pageKey(hubKey, tabId);
+    try {
+      global.localStorage.setItem(key, JSON.stringify(cleanState));
+      return Promise.resolve(true);
+    } catch (_quotaErr) {
+      // Fallback auf IndexedDB bei großem Seitenzustand
+      try {
+        global.localStorage.removeItem(key);
+      } catch (_ignore) {
+        // ignore
+      }
+      return idbPut(STORE_STATES, {
+        key: key,
+        state: cleanState,
+        updatedAt: Date.now()
+      }).catch(function () {
+        return false;
+      });
+    }
+  }
+
+  function patchPageState(hubKey, tabId, patch) {
+    if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
+      return loadPageState(hubKey, tabId);
+    }
+    return loadPageState(hubKey, tabId).then(function (current) {
+      var next = Object.assign({}, current, patch);
+      return savePageState(hubKey, tabId, next).then(function () {
+        return next;
+      });
+    });
+  }
+
+  function deletePageState(hubKey, tabId) {
+    var key = pageKey(hubKey, tabId);
+    try {
+      global.localStorage.removeItem(key);
+    } catch (_err) {
+      // ignore
+    }
+    return idbDelete(STORE_STATES, key).catch(function () {
+      return false;
+    });
+  }
+
+  function saveEmbeddedHtml(hubKey, tabId, html, fileName) {
+    var compositeKey = hubKey + "::" + tabId;
+    var payload = {
+      key: compositeKey,
+      html: String(html || ""),
+      fileName: fileName || (tabId + ".html"),
+      updatedAt: Date.now()
+    };
+    return idbPut(STORE_FILES, payload).catch(function () {
+      try {
+        global.localStorage.setItem(fileFallbackKey(hubKey, tabId), JSON.stringify(payload));
+        return true;
+      } catch (_err) {
+        return false;
+      }
+    });
+  }
+
+  function getEmbeddedHtml(hubKey, tabId) {
+    var compositeKey = hubKey + "::" + tabId;
+    return idbGet(STORE_FILES, compositeKey)
+      .then(function (record) {
+        if (record && typeof record.html === "string") {
+          return record;
+        }
+        return safeJsonParse(global.localStorage.getItem(fileFallbackKey(hubKey, tabId)), null);
+      })
+      .catch(function () {
+        return safeJsonParse(global.localStorage.getItem(fileFallbackKey(hubKey, tabId)), null);
+      });
+  }
+
+  function deleteEmbeddedHtml(hubKey, tabId) {
+    var compositeKey = hubKey + "::" + tabId;
+    try {
+      global.localStorage.removeItem(fileFallbackKey(hubKey, tabId));
+    } catch (_err) {
+      // ignore
+    }
+    return idbDelete(STORE_FILES, compositeKey).catch(function () {
+      return false;
+    });
+  }
+
+  function resolveTabs(config, meta) {
+    var configTabs = (config && Array.isArray(config.tabs)) ? config.tabs : [];
+    var customTabs = (meta && Array.isArray(meta.customTabs)) ? meta.customTabs : [];
+    var overrides = (meta && meta.tabOverrides) || {};
+    var order = (meta && Array.isArray(meta.tabOrder)) ? meta.tabOrder : [];
+
+    var byId = Object.create(null);
+    var naturalOrder = [];
+
+    configTabs.forEach(function (tab) {
+      if (!tab || !tab.id) {
+        return;
+      }
+      var ov = overrides[tab.id] || {};
+      if (ov.hidden) {
+        return;
+      }
+      var resolved = Object.assign({}, tab, {
+        title: typeof ov.title === "string" && ov.title.trim() ? ov.title : (tab.title || tab.id),
+        type: tab.type || "html-file",
+        isConfigTab: true,
+        isRenamed: Boolean(ov.title && ov.title.trim())
+      });
+      byId[tab.id] = resolved;
+      naturalOrder.push(tab.id);
+    });
+
+    customTabs.forEach(function (tab) {
+      if (!tab || !tab.id) {
+        return;
+      }
+      var ov = overrides[tab.id] || {};
+      if (ov.hidden) {
+        return;
+      }
+      var resolved = Object.assign({}, tab, {
+        title: typeof ov.title === "string" && ov.title.trim() ? ov.title : (tab.title || tab.id),
+        type: tab.type || "html-embedded",
+        isConfigTab: false,
+        isRenamed: Boolean(ov.title && ov.title.trim())
+      });
+      if (!byId[tab.id]) {
+        naturalOrder.push(tab.id);
+      }
+      byId[tab.id] = resolved;
+    });
+
+    var result = [];
+    var seen = Object.create(null);
+
+    order.forEach(function (id) {
+      if (byId[id] && !seen[id]) {
+        result.push(byId[id]);
+        seen[id] = true;
+      }
+    });
+
+    naturalOrder.forEach(function (id) {
+      if (byId[id] && !seen[id]) {
+        result.push(byId[id]);
+        seen[id] = true;
+      }
+    });
+
+    return result;
+  }
+
+  function getHiddenConfigTabs(config, meta) {
+    var configTabs = (config && Array.isArray(config.tabs)) ? config.tabs : [];
+    var overrides = (meta && meta.tabOverrides) || {};
+    return configTabs.filter(function (tab) {
+      return tab && tab.id && overrides[tab.id] && overrides[tab.id].hidden;
+    });
+  }
+
+  function slugify(text) {
+    var base = String(text || "seite")
+      .toLowerCase()
+      .replace(/\.html?$/i, "")
+      .replace(/ä/g, "ae")
+      .replace(/ö/g, "oe")
+      .replace(/ü/g, "ue")
+      .replace(/ß/g, "ss")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    return base || "seite";
+  }
+
+  function uniqueTabId(baseText, existingTabs) {
+    var base = slugify(baseText);
+    var used = Object.create(null);
+    (existingTabs || []).forEach(function (t) {
+      if (t && t.id) {
+        used[t.id] = true;
+      }
+    });
+    if (!used[base]) {
+      return base;
+    }
+    var idx = 2;
+    while (used[base + "-" + idx]) {
+      idx += 1;
+    }
+    return base + "-" + idx;
+  }
+
+  function exportBackup(hubKey, config) {
+    var meta = loadMeta(hubKey, config);
+    var resolved = resolveTabs(config, meta);
+    var states = {};
+    var embeddedFiles = {};
+
+    var tasks = resolved.map(function (tab) {
+      var statePromise = loadPageState(hubKey, tab.id).then(function (st) {
+        if (st && Object.keys(st).length > 0) {
+          states[tab.id] = st;
+        }
+      });
+      var filePromise = tab.type === "html-embedded"
+        ? getEmbeddedHtml(hubKey, tab.id).then(function (rec) {
+            if (rec && typeof rec.html === "string") {
+              embeddedFiles[tab.id] = {
+                html: rec.html,
+                fileName: rec.fileName || (tab.id + ".html")
+              };
+            }
+          })
+        : Promise.resolve();
+      return Promise.all([statePromise, filePromise]);
+    });
+
+    return Promise.all(tasks).then(function () {
+      return {
+        format: "lernhub-backup",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        hubKey: hubKey,
+        meta: meta,
+        states: states,
+        embeddedFiles: embeddedFiles
+      };
+    });
+  }
+
+  function importBackup(hubKey, data, config) {
+    if (!data || data.format !== "lernhub-backup" || !data.meta) {
+      return Promise.reject(new Error("Ungültiges Lernhub-Backup-Format."));
+    }
+    var incomingMeta = Object.assign(getDefaultMeta(config), data.meta);
+    saveMeta(hubKey, incomingMeta);
+
+    var ops = [];
+    if (data.states && typeof data.states === "object") {
+      Object.keys(data.states).forEach(function (tabId) {
+        ops.push(savePageState(hubKey, tabId, data.states[tabId]));
+      });
+    }
+    if (data.embeddedFiles && typeof data.embeddedFiles === "object") {
+      Object.keys(data.embeddedFiles).forEach(function (tabId) {
+        var fileObj = data.embeddedFiles[tabId];
+        if (fileObj && typeof fileObj.html === "string") {
+          ops.push(saveEmbeddedHtml(hubKey, tabId, fileObj.html, fileObj.fileName));
+        }
+      });
+    }
+    return Promise.all(ops).then(function () {
+      return incomingMeta;
+    });
+  }
+
+  function resetAllStates(hubKey, tabs) {
+    var ops = (tabs || []).map(function (tab) {
+      return deletePageState(hubKey, tab.id);
+    });
+    return Promise.all(ops);
+  }
+
+  function generateConfigJs(hubTitle, tabs, config) {
+    var fileTabs = (tabs || [])
+      .filter(function (tab) {
+        return tab.type === "html-file" && tab.src;
+      })
+      .map(function (tab) {
+        return {
+          id: tab.id,
+          title: tab.title,
+          type: "html-file",
+          src: tab.src
+        };
+      });
+
+    var exportObj = {
+      hubId: (config && config.hubId) || "auto",
+      title: hubTitle || "Mein Lernhub",
+      defaultTheme: (config && config.defaultTheme) || "auto",
+      tabs: fileTabs
+    };
+
+    return [
+      "/**",
+      " * Lernhub-Konfiguration (exportiert am " + new Date().toLocaleDateString("de-DE") + ")",
+      " * Lege diese Datei als hub.config.js in den Hauptordner deines Lernhubs.",
+      " */",
+      "window.LERNHUB_CONFIG = " + JSON.stringify(exportObj, null, 2) + ";",
+      ""
+    ].join("\n");
+  }
+
+  global.LernhubStorage = {
+    computeHubKey: computeHubKey,
+    loadMeta: loadMeta,
+    saveMeta: saveMeta,
+    loadPageStateSync: loadPageStateSync,
+    loadPageState: loadPageState,
+    savePageState: savePageState,
+    patchPageState: patchPageState,
+    deletePageState: deletePageState,
+    saveEmbeddedHtml: saveEmbeddedHtml,
+    getEmbeddedHtml: getEmbeddedHtml,
+    deleteEmbeddedHtml: deleteEmbeddedHtml,
+    resolveTabs: resolveTabs,
+    getHiddenConfigTabs: getHiddenConfigTabs,
+    slugify: slugify,
+    uniqueTabId: uniqueTabId,
+    exportBackup: exportBackup,
+    importBackup: importBackup,
+    resetAllStates: resetAllStates,
+    generateConfigJs: generateConfigJs
+  };
+})(window);
