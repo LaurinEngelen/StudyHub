@@ -29,7 +29,8 @@ $FrameworkFiles = @(
     'pages\_vorlage.html',
     'pages\_mindmap.html',
     'pages\_dokumente.html',
-    'pages\_plot-vergleich.html'
+    'pages\_plot-vergleich.html',
+    'pages\_page-editor.html'
 )
 
 Write-Host ""

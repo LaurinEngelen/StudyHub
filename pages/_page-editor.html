@@ -1,0 +1,2897 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Page Editor</title>
+  <style>
+    :root {
+      --bg: #eaeae6;
+      --surface: #f4f4f1;
+      --surface-muted: #e2e2dd;
+      --hover: #dadad4;
+      --text: #1a1c1e;
+      --text-secondary: #545960;
+      --text-muted: #6e747c;
+      --border: #d3d4ce;
+      --border-strong: #b6b8b0;
+      --accent: #1b6b7a;
+      --accent-hover: #155663;
+      --accent-soft: rgba(27, 107, 122, 0.1);
+      --ok: #166534;
+      --ok-soft: rgba(22, 101, 52, 0.11);
+      --warn: #9a3412;
+      --warn-soft: rgba(154, 52, 18, 0.11);
+      --danger: #b42318;
+      --danger-soft: rgba(180, 35, 24, 0.11);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --radius: 10px;
+      --radius-sm: 6px;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.12);
+    }
+
+    [data-theme="dark"] {
+      --bg: #141517;
+      --surface: #1f2226;
+      --surface-muted: #26292e;
+      --hover: #2c3036;
+      --text: #eceef0;
+      --text-secondary: #a8afb8;
+      --text-muted: #8b939d;
+      --border: #2e3238;
+      --border-strong: #434952;
+      --accent: #5eb8c9;
+      --accent-hover: #7ac7d6;
+      --accent-soft: rgba(94, 184, 201, 0.14);
+      --ok: #4ade80;
+      --ok-soft: rgba(74, 222, 128, 0.14);
+      --warn: #fb923c;
+      --warn-soft: rgba(251, 146, 60, 0.14);
+      --danger: #f07167;
+      --danger-soft: rgba(240, 113, 103, 0.14);
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.48);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    body {
+      margin: 0;
+      padding: 0 0 64px;
+      font-family: var(--font-sans);
+      font-size: 14.5px;
+      line-height: 1.55;
+      background-color: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button,
+    input,
+    textarea,
+    select {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    /* ========================================================================
+       Top Sticky Toolbar
+       ======================================================================== */
+    .pe-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px;
+      background-color: var(--surface);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .pe-toolbar-left,
+    .pe-toolbar-center,
+    .pe-toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pe-toolbar-left {
+      flex: 1 1 220px;
+      min-width: 180px;
+    }
+
+    .pe-title-input {
+      width: 100%;
+      max-width: 300px;
+      min-width: 140px;
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background-color: var(--bg);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 14.5px;
+    }
+
+    .pe-title-input:focus {
+      border-color: var(--accent);
+      outline: none;
+    }
+
+    .pe-save-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ok);
+      background-color: var(--ok-soft);
+      white-space: nowrap;
+    }
+
+    .pe-save-badge.is-saving {
+      color: var(--text-secondary);
+      background-color: var(--surface-muted);
+    }
+
+    .pe-segmented {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: var(--radius-sm);
+      background-color: var(--surface-muted);
+      border: 1px solid var(--border);
+    }
+
+    .pe-seg-btn {
+      padding: 4px 11px;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .pe-seg-btn.is-active {
+      background-color: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+      font-weight: 600;
+    }
+
+    .pe-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background-color: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .pe-btn:hover {
+      background-color: var(--hover);
+    }
+
+    .pe-btn-primary {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    [data-theme="dark"] .pe-btn-primary {
+      color: #0e1416;
+      font-weight: 600;
+    }
+
+    .pe-btn-primary:hover {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .pe-btn-danger {
+      color: var(--danger);
+      border-color: var(--border);
+    }
+
+    .pe-btn-danger:hover {
+      background-color: var(--danger-soft);
+      border-color: var(--danger);
+    }
+
+    .pe-btn-sm {
+      padding: 4px 8px;
+      font-size: 12.5px;
+    }
+
+    /* ========================================================================
+       Editor Canvas & Modular Blocks (Box-by-Box)
+       ======================================================================== */
+    .pe-main {
+      max-width: 960px;
+      margin: 20px auto 0;
+      padding: 0 18px;
+    }
+
+    .pe-canvas {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    .pe-insert-bar {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 18px;
+      margin: 2px 0;
+      opacity: 0.35;
+      transition: opacity 0.15s ease, height 0.15s ease;
+    }
+
+    .pe-insert-bar:hover,
+    .pe-insert-bar:focus-within {
+      opacity: 1;
+      height: 28px;
+    }
+
+    .pe-insert-bar::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 1px;
+      background-color: var(--border-strong);
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .pe-insert-bar:hover::before,
+    .pe-insert-bar:focus-within::before {
+      opacity: 1;
+    }
+
+    .pe-insert-btn {
+      position: relative;
+      z-index: 1;
+      padding: 2px 10px;
+      border: 1px dashed var(--border-strong);
+      border-radius: 999px;
+      background-color: var(--bg);
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 600;
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .pe-insert-btn:hover {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .pe-block {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    }
+
+    .pe-block:focus-within {
+      border-color: var(--accent);
+    }
+
+    .pe-block.is-dragging {
+      opacity: 0.45;
+    }
+
+    .pe-block.drop-before {
+      box-shadow: 0 -3px 0 0 var(--accent), var(--shadow-sm);
+    }
+
+    .pe-block.drop-after {
+      box-shadow: 0 3px 0 0 var(--accent), var(--shadow-sm);
+    }
+
+    .pe-block.is-search-hit {
+      border-color: #eab308;
+      box-shadow: 0 0 0 2px rgba(234, 179, 8, 0.25);
+    }
+
+    .pe-block.is-search-current {
+      border-color: #ea580c;
+      box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.35);
+    }
+
+    .pe-block-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      background-color: var(--surface-muted);
+      border-radius: var(--radius) var(--radius) 0 0;
+    }
+
+    .pe-block-head-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .pe-drag-handle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      color: var(--text-muted);
+      cursor: grab;
+      user-select: none;
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    .pe-drag-handle:hover {
+      background-color: var(--hover);
+      color: var(--text);
+    }
+
+    .pe-drag-handle:active {
+      cursor: grabbing;
+    }
+
+    .pe-block-type-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .pe-pill-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 5px;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+    }
+
+    .pe-pill {
+      padding: 2px 7px;
+      border: 0;
+      border-radius: 3px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .pe-pill.is-active {
+      background-color: var(--accent);
+      color: #ffffff;
+    }
+
+    [data-theme="dark"] .pe-pill.is-active {
+      color: #0e1416;
+    }
+
+    .pe-pill.is-variant-ok.is-active {
+      background-color: var(--ok);
+      color: #ffffff;
+    }
+
+    .pe-pill.is-variant-warn.is-active {
+      background-color: var(--warn);
+      color: #ffffff;
+    }
+
+    .pe-pill.is-variant-danger.is-active {
+      background-color: var(--danger);
+      color: #ffffff;
+    }
+
+    [data-theme="dark"] .pe-pill.is-variant-ok.is-active,
+    [data-theme="dark"] .pe-pill.is-variant-warn.is-active,
+    [data-theme="dark"] .pe-pill.is-variant-danger.is-active {
+      color: #0e1416;
+    }
+
+    .pe-block-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .pe-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    .pe-icon-btn:hover:not(:disabled) {
+      background-color: var(--hover);
+      color: var(--text);
+    }
+
+    .pe-icon-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .pe-icon-btn.is-danger:hover:not(:disabled) {
+      background-color: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .pe-block-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .pe-input,
+    .pe-textarea,
+    .pe-select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background-color: var(--bg);
+      color: var(--text);
+      font: inherit;
+    }
+
+    .pe-input:focus,
+    .pe-textarea:focus,
+    .pe-select:focus {
+      border-color: var(--accent);
+      outline: none;
+    }
+
+    .pe-textarea {
+      min-height: 74px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    .pe-textarea-mono {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      min-height: 104px;
+    }
+
+    .pe-input-h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+
+    .pe-input-h2 {
+      font-size: 1.15rem;
+      font-weight: 600;
+    }
+
+    .pe-input-h3 {
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .pe-format-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pe-format-btns {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .pe-format-hint {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .pe-field-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .pe-field-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .pe-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .pe-list-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .pe-list-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pe-list-marker {
+      min-width: 22px;
+      text-align: center;
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    .pe-table-editor-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background-color: var(--bg);
+    }
+
+    .pe-table-editor {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 420px;
+    }
+
+    .pe-table-editor th,
+    .pe-table-editor td {
+      border: 1px solid var(--border);
+      padding: 4px;
+      vertical-align: middle;
+    }
+
+    .pe-table-editor th {
+      background-color: var(--surface-muted);
+    }
+
+    .pe-table-editor input {
+      width: 100%;
+      padding: 5px 7px;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    .pe-table-editor th input {
+      font-weight: 600;
+    }
+
+    .pe-table-editor input:focus {
+      outline: 2px solid var(--accent);
+      border-radius: 3px;
+    }
+
+    .pe-col-head-cell {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .pe-img-preview-box {
+      padding: 10px;
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-sm);
+      background-color: var(--bg);
+      text-align: center;
+    }
+
+    .pe-img-preview-box img {
+      max-width: 100%;
+      max-height: 220px;
+      margin: 0 auto;
+      border-radius: 6px;
+      object-fit: contain;
+    }
+
+    .pe-callout-preview-strip {
+      border-left: 4px solid var(--accent);
+      padding-left: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .pe-callout-preview-strip.is-ok { border-left-color: var(--ok); }
+    .pe-callout-preview-strip.is-warn { border-left-color: var(--warn); }
+    .pe-callout-preview-strip.is-danger { border-left-color: var(--danger); }
+
+    /* Bottom Add Element CTA */
+    .pe-add-footer {
+      margin-top: 16px;
+      padding: 16px;
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius);
+      background-color: var(--surface);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      text-align: center;
+    }
+
+    .pe-quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .pe-chip {
+      padding: 4px 10px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background-color: var(--bg);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .pe-chip:hover {
+      border-color: var(--accent);
+      background-color: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* ========================================================================
+       Preview Mode (Matches Standalone Export Styling)
+       ======================================================================== */
+    .pe-preview {
+      max-width: 920px;
+      margin: 22px auto 0;
+      padding: 0 18px;
+    }
+
+    .pe-preview-surface {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 26px 28px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .pe-preview-empty {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--text-secondary);
+    }
+
+    /* Rendered Content Styles (shared conceptually with standalone HTML export) */
+    .sh-h1 { margin: 0; font-size: 1.75rem; line-height: 1.25; letter-spacing: -0.015em; }
+    .sh-h2 { margin: 4px 0 0; font-size: 1.35rem; line-height: 1.3; letter-spacing: -0.01em; }
+    .sh-h3 { margin: 4px 0 0; font-size: 1.1rem; line-height: 1.35; }
+    .sh-align-center { text-align: center; }
+    .sh-p { margin: 0; color: var(--text); white-space: pre-wrap; line-height: 1.65; }
+    .sh-p code, .sh-li code, .sh-callout code, .sh-col-card code, .sh-details code {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background-color: var(--surface-muted);
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+    }
+    .sh-callout {
+      padding: 13px 15px;
+      border-radius: 8px;
+      border-left: 4px solid var(--accent);
+      background-color: var(--accent-soft);
+    }
+    .sh-callout-ok { border-left-color: var(--ok); background-color: var(--ok-soft); }
+    .sh-callout-warn { border-left-color: var(--warn); background-color: var(--warn-soft); }
+    .sh-callout-danger { border-left-color: var(--danger); background-color: var(--danger-soft); }
+    .sh-callout-title { display: block; margin-bottom: 4px; font-weight: 700; color: var(--text); }
+    .sh-callout-body { margin: 0; white-space: pre-wrap; color: var(--text); }
+    .sh-list { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 5px; }
+    .sh-checklist { display: flex; flex-direction: column; gap: 7px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background-color: var(--bg); }
+    .sh-check-item { display: flex; align-items: flex-start; gap: 9px; cursor: pointer; }
+    .sh-check-item input[type="checkbox"] { margin-top: 3px; accent-color: var(--accent); width: 16px; height: 16px; flex-shrink: 0; }
+    .sh-check-item.is-done span { text-decoration: line-through; color: var(--text-muted); }
+    .sh-details { padding: 11px 14px; border: 1px solid var(--border); border-radius: 8px; background-color: var(--bg); }
+    .sh-details summary { font-weight: 600; cursor: pointer; color: var(--text); }
+    .sh-details[open] summary { margin-bottom: 8px; color: var(--accent); }
+    .sh-details-body { white-space: pre-wrap; color: var(--text-secondary); }
+    .sh-code-wrap { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background-color: var(--bg); }
+    .sh-code-head { padding: 5px 12px; border-bottom: 1px solid var(--border); background-color: var(--surface-muted); font-family: var(--font-mono); font-size: 11.5px; color: var(--text-secondary); }
+    .sh-code-wrap pre { margin: 0; padding: 12px 14px; font-family: var(--font-mono); font-size: 13px; overflow-x: auto; line-height: 1.5; }
+    .sh-quote { margin: 0; padding: 12px 16px; border-left: 4px solid var(--border-strong); background-color: var(--bg); border-radius: 0 8px 8px 0; }
+    .sh-quote p { margin: 0; font-style: italic; white-space: pre-wrap; color: var(--text); }
+    .sh-quote footer { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+    .sh-table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+    .sh-table { width: 100%; border-collapse: collapse; background-color: var(--bg); }
+    .sh-table th, .sh-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); text-align: left; }
+    .sh-table th:last-child, .sh-table td:last-child { border-right: 0; }
+    .sh-table tr:last-child td { border-bottom: 0; }
+    .sh-table th { background-color: var(--surface-muted); font-weight: 600; }
+    .sh-figure { margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background-color: var(--bg); text-align: center; }
+    .sh-figure img { max-width: 100%; height: auto; border-radius: 6px; display: block; margin: 0 auto; }
+    .sh-figure.is-sm img { max-width: 320px; }
+    .sh-figure.is-md img { max-width: 580px; }
+    .sh-figure figcaption { margin-top: 8px; font-size: 13px; color: var(--text-secondary); }
+    .sh-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .sh-col-card { padding: 14px; border: 1px solid var(--border); border-radius: 8px; background-color: var(--bg); }
+    .sh-col-card h4 { margin: 0 0 6px; font-size: 15px; }
+    .sh-col-card p { margin: 0; white-space: pre-wrap; color: var(--text-secondary); }
+    .sh-link-card { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background-color: var(--bg); text-decoration: none; color: var(--text); transition: border-color 0.12s ease, background-color 0.12s ease; }
+    .sh-link-card:hover { border-color: var(--accent); background-color: var(--accent-soft); }
+    .sh-link-card strong { color: var(--accent); }
+    .sh-link-card span { font-size: 13px; color: var(--text-secondary); }
+    .sh-link-btn { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 9px 15px; border-radius: 6px; background-color: var(--accent); color: #ffffff; text-decoration: none; font-weight: 600; font-size: 13.5px; }
+    [data-theme="dark"] .sh-link-btn { color: #0e1416; }
+    .sh-divider { display: flex; align-items: center; gap: 10px; color: var(--text-muted); font-size: 12px; font-weight: 600; margin: 4px 0; }
+    .sh-divider::before, .sh-divider::after { content: ""; flex: 1; height: 1px; background-color: var(--border); }
+    .sh-divider.is-plain::after { display: none; }
+
+    /* ========================================================================
+       Element Picker Modal
+       ======================================================================== */
+    .pe-dialog {
+      width: min(640px, calc(100vw - 24px));
+      max-height: calc(100vh - 32px);
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background-color: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+
+    .pe-dialog::backdrop {
+      background-color: rgba(0, 0, 0, 0.48);
+    }
+
+    .pe-dialog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .pe-dialog-head h2 {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 600;
+    }
+
+    .pe-dialog-body {
+      padding: 16px;
+      overflow-y: auto;
+      max-height: calc(100vh - 120px);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .pe-picker-group-title {
+      margin: 0 0 8px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .pe-picker-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .pe-picker-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background-color: var(--bg);
+      color: var(--text);
+      text-align: left;
+      transition: border-color 0.12s ease, background-color 0.12s ease;
+    }
+
+    .pe-picker-card:hover {
+      border-color: var(--accent);
+      background-color: var(--accent-soft);
+    }
+
+    .pe-picker-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      background-color: var(--accent-soft);
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .pe-picker-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .pe-picker-title {
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+
+    .pe-picker-desc {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      line-height: 1.3;
+    }
+
+    /* Hub Search Highlight */
+    mark.studyhub-hit {
+      background: #fde047;
+      color: #1a1c1e;
+      padding: 0 2px;
+      border-radius: 3px;
+    }
+
+    mark.studyhub-hit.is-current {
+      background: #fb923c;
+      color: #111;
+      outline: 2px solid #ea580c;
+    }
+
+    [data-theme="dark"] mark.studyhub-hit {
+      background: #854d0e;
+      color: #fef9c3;
+    }
+
+    [data-theme="dark"] mark.studyhub-hit.is-current {
+      background: #ea580c;
+      color: #fff;
+      outline: 2px solid #fdba74;
+    }
+
+    @media (max-width: 640px) {
+      .pe-grid-2,
+      .sh-cols,
+      .pe-picker-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .pe-preview-surface {
+        padding: 18px 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="pe-toolbar">
+    <div class="pe-toolbar-left">
+      <input id="pageTitleInput" class="pe-title-input" type="text" maxlength="80" placeholder="Seitentitel…" aria-label="Seitentitel">
+      <span id="saveBadge" class="pe-save-badge">Gespeichert</span>
+    </div>
+
+    <div class="pe-toolbar-center">
+      <div class="pe-segmented" role="tablist" aria-label="Ansichtsmodus">
+        <button id="modeEditBtn" class="pe-seg-btn is-active" type="button" role="tab" aria-selected="true">Bearbeiten</button>
+        <button id="modePreviewBtn" class="pe-seg-btn" type="button" role="tab" aria-selected="false">Vorschau</button>
+      </div>
+      <button id="topAddElementBtn" class="pe-btn pe-btn-primary" type="button">+ Element hinzufügen</button>
+    </div>
+
+    <div class="pe-toolbar-right">
+      <button id="exportHtmlBtn" class="pe-btn" type="button" title="Eigenständige HTML-Datei herunterladen">HTML exportieren</button>
+      <button id="exportJsonBtn" class="pe-btn" type="button" title="Editor-Projekt als JSON sichern">JSON ↓</button>
+      <button id="importJsonBtn" class="pe-btn" type="button" title="Editor-Projekt aus JSON laden">JSON ↑</button>
+      <input id="importJsonInput" type="file" accept=".json,application/json" hidden>
+      <button id="clearPageBtn" class="pe-btn pe-btn-danger" type="button" title="Alle Boxen löschen">Leeren</button>
+    </div>
+  </header>
+
+  <main id="editorView" class="pe-main">
+    <div id="blocksCanvas" class="pe-canvas"></div>
+
+    <div class="pe-add-footer">
+      <button id="bottomAddElementBtn" class="pe-btn pe-btn-primary" type="button">+ Element hinzufügen</button>
+      <div class="pe-quick-chips" aria-label="Schnell-Bausteine">
+        <button class="pe-chip" type="button" data-quick-type="heading">+ Überschrift</button>
+        <button class="pe-chip" type="button" data-quick-type="paragraph">+ Textabsatz</button>
+        <button class="pe-chip" type="button" data-quick-type="callout">+ Hinweisbox</button>
+        <button class="pe-chip" type="button" data-quick-type="list">+ Liste</button>
+        <button class="pe-chip" type="button" data-quick-type="checklist">+ Checkliste</button>
+      </div>
+    </div>
+  </main>
+
+  <section id="previewView" class="pe-preview" hidden>
+    <div id="previewSurface" class="pe-preview-surface"></div>
+  </section>
+
+  <dialog id="elementPickerDialog" class="pe-dialog" aria-labelledby="elementPickerTitle">
+    <div class="pe-dialog-head">
+      <h2 id="elementPickerTitle">HTML-Element hinzufügen</h2>
+      <button id="closePickerBtn" class="pe-icon-btn" type="button" aria-label="Dialog schließen">✕</button>
+    </div>
+    <div id="elementPickerBody" class="pe-dialog-body"></div>
+  </dialog>
+
+  <script>
+    /* studyhub:bridge */
+    (function (global) {
+      "use strict";
+
+      var isEmbedded = global.parent && global.parent !== global;
+      var standaloneKey = "studyhub-standalone::page-editor::" + (global.location.pathname || "page").toLowerCase();
+      var hasInitialized = false;
+      var mode = "edit"; // "edit" | "preview"
+      var insertTargetIndex = null;
+      var draggedBlockIdx = null;
+      var saveTimer = null;
+      var searchTimer = null;
+      var titleSuggestTimer = null;
+
+      var searchQuery = "";
+      var searchHits = [];
+      var currentHitIdx = -1;
+
+      var BLOCK_GROUPS = [
+        {
+          title: "Text & Struktur",
+          items: [
+            { type: "heading", icon: "H", label: "Überschrift", desc: "H1, H2 oder H3 mit Ausrichtung" },
+            { type: "paragraph", icon: "¶", label: "Textabsatz", desc: "Fließtext mit Fett-, Kursiv- & Code-Helfern" },
+            { type: "callout", icon: "💡", label: "Hinweisbox", desc: "Info, Tipp, Warnung oder Wichtig" },
+            { type: "quote", icon: "❝", label: "Zitat", desc: "Hervorgehobenes Zitat mit optionaler Quelle" },
+            { type: "columns", icon: "▥", label: "2-Spalten-Box", desc: "Zwei Inhaltskarten nebeneinander" },
+            { type: "divider", icon: "―", label: "Trennlinie", desc: "Visueller Abschnitt mit optionalem Label" }
+          ]
+        },
+        {
+          title: "Listen & Interaktiv",
+          items: [
+            { type: "list", icon: "•", label: "Liste", desc: "Aufzählung (UL) oder nummerierte Liste (OL)" },
+            { type: "checklist", icon: "☑", label: "Checkliste", desc: "Interaktive Aufgaben mit Abhak-Status" },
+            { type: "details", icon: "▸", label: "Aufklapp-Box", desc: "Einklappbare Lösung, Definition oder Notiz" },
+            { type: "link", icon: "🔗", label: "Link / Button", desc: "Klickbare Link-Karte oder Aktions-Button" }
+          ]
+        },
+        {
+          title: "Daten, Medien & Code",
+          items: [
+            { type: "table", icon: "▦", label: "Tabelle", desc: "Freie Spalten und Zeilen hinzufügen" },
+            { type: "image", icon: "🖼", label: "Bild", desc: "Lokale Bilddatei hochladen oder URL einfügen" },
+            { type: "code", icon: "</>", label: "Code-Block", desc: "Quelltext mit optionaler Sprache" },
+            { type: "raw-html", icon: "🧩", label: "Eigenes HTML", desc: "Beliebigen HTML-Snippet direkt einbetten" }
+          ]
+        }
+      ];
+
+      var BLOCK_META = Object.create(null);
+      BLOCK_GROUPS.forEach(function (g) {
+        g.items.forEach(function (item) {
+          BLOCK_META[item.type] = item;
+        });
+      });
+
+      function genId() {
+        return "blk-" + Math.random().toString(36).slice(2, 9);
+      }
+
+      function createDefaultBlock(type) {
+        switch (type) {
+          case "heading":
+            return { id: genId(), type: "heading", level: 2, align: "left", text: "" };
+          case "paragraph":
+            return { id: genId(), type: "paragraph", text: "" };
+          case "callout":
+            return { id: genId(), type: "callout", variant: "info", title: "Hinweis", text: "" };
+          case "list":
+            return { id: genId(), type: "list", ordered: false, items: [""] };
+          case "checklist":
+            return { id: genId(), type: "checklist", items: [{ text: "", checked: false }] };
+          case "details":
+            return { id: genId(), type: "details", summary: "Details anzeigen", text: "" };
+          case "code":
+            return { id: genId(), type: "code", lang: "html", code: "" };
+          case "quote":
+            return { id: genId(), type: "quote", text: "", author: "" };
+          case "table":
+            return { id: genId(), type: "table", headers: ["Spalte 1", "Spalte 2"], rows: [["", ""]] };
+          case "image":
+            return { id: genId(), type: "image", src: "", caption: "", size: "md" };
+          case "columns":
+            return { id: genId(), type: "columns", leftTitle: "Links", leftText: "", rightTitle: "Rechts", rightText: "" };
+          case "link":
+            return { id: genId(), type: "link", label: "", url: "", description: "", style: "card" };
+          case "divider":
+            return { id: genId(), type: "divider", label: "" };
+          case "raw-html":
+            return { id: genId(), type: "raw-html", html: "" };
+          default:
+            return { id: genId(), type: "paragraph", text: "" };
+        }
+      }
+
+      function createStarterState() {
+        return {
+          version: 1,
+          title: "Neue Seite",
+          blocks: [
+            { id: genId(), type: "heading", level: 1, align: "left", text: "", placeholder: "Seitentitel eingeben…" }
+          ]
+        };
+      }
+
+      var state = createStarterState();
+
+      var dom = {};
+
+      function cacheDom() {
+        dom.pageTitleInput = document.getElementById("pageTitleInput");
+        dom.saveBadge = document.getElementById("saveBadge");
+        dom.modeEditBtn = document.getElementById("modeEditBtn");
+        dom.modePreviewBtn = document.getElementById("modePreviewBtn");
+        dom.topAddElementBtn = document.getElementById("topAddElementBtn");
+        dom.bottomAddElementBtn = document.getElementById("bottomAddElementBtn");
+        dom.exportHtmlBtn = document.getElementById("exportHtmlBtn");
+        dom.exportJsonBtn = document.getElementById("exportJsonBtn");
+        dom.importJsonBtn = document.getElementById("importJsonBtn");
+        dom.importJsonInput = document.getElementById("importJsonInput");
+        dom.clearPageBtn = document.getElementById("clearPageBtn");
+        dom.editorView = document.getElementById("editorView");
+        dom.blocksCanvas = document.getElementById("blocksCanvas");
+        dom.previewView = document.getElementById("previewView");
+        dom.previewSurface = document.getElementById("previewSurface");
+        dom.elementPickerDialog = document.getElementById("elementPickerDialog");
+        dom.elementPickerBody = document.getElementById("elementPickerBody");
+        dom.closePickerBtn = document.getElementById("closePickerBtn");
+      }
+
+      function normalizeState(raw) {
+        if (!raw || typeof raw !== "object" || !Array.isArray(raw.blocks)) {
+          return createStarterState();
+        }
+        var cleanBlocks = raw.blocks.map(function (b) {
+          if (!b || typeof b !== "object" || !BLOCK_META[b.type]) {
+            return null;
+          }
+          var base = createDefaultBlock(b.type);
+          var merged = Object.assign({}, base, b);
+          if (!merged.id) merged.id = genId();
+          if (merged.type === "list") {
+            merged.items = Array.isArray(merged.items) && merged.items.length ? merged.items.map(String) : [""];
+          } else if (merged.type === "checklist") {
+            merged.items = Array.isArray(merged.items) && merged.items.length
+              ? merged.items.map(function (it) {
+                  return { text: it && it.text != null ? String(it.text) : "", checked: Boolean(it && it.checked) };
+                })
+              : [{ text: "", checked: false }];
+          } else if (merged.type === "table") {
+            merged.headers = Array.isArray(merged.headers) && merged.headers.length ? merged.headers.map(String) : ["Spalte 1"];
+            var cols = merged.headers.length;
+            merged.rows = Array.isArray(merged.rows) && merged.rows.length
+              ? merged.rows.map(function (r) {
+                  var row = Array.isArray(r) ? r.slice(0, cols).map(String) : [];
+                  while (row.length < cols) row.push("");
+                  return row;
+                })
+              : [merged.headers.map(function () { return ""; })];
+          }
+          return merged;
+        }).filter(Boolean);
+
+        return {
+          version: 1,
+          title: typeof raw.title === "string" && raw.title.trim() ? raw.title : "Neue Seite",
+          blocks: cleanBlocks
+        };
+      }
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme === "dark" ? "dark" : "light");
+      }
+
+      function markSaving() {
+        if (!dom.saveBadge) return;
+        dom.saveBadge.textContent = "Speichert…";
+        dom.saveBadge.classList.add("is-saving");
+      }
+
+      function markSaved() {
+        if (!dom.saveBadge) return;
+        dom.saveBadge.textContent = "Gespeichert";
+        dom.saveBadge.classList.remove("is-saving");
+      }
+
+      function persistNow() {
+        var payload = {
+          version: 1,
+          title: state.title,
+          blocks: state.blocks
+        };
+        if (isEmbedded) {
+          try {
+            global.parent.postMessage({ channel: "studyhub", type: "state:set", state: payload }, "*");
+          } catch (_e) {}
+        } else {
+          try {
+            global.localStorage.setItem(standaloneKey, JSON.stringify(payload));
+          } catch (_e2) {}
+        }
+        markSaved();
+      }
+
+      function scheduleSave(immediate) {
+        markSaving();
+        if (saveTimer) {
+          clearTimeout(saveTimer);
+          saveTimer = null;
+        }
+        if (immediate) {
+          persistNow();
+        } else {
+          saveTimer = setTimeout(function () {
+            saveTimer = null;
+            persistNow();
+          }, 250);
+        }
+        scheduleSearchIndex();
+      }
+
+      function extractSearchableText() {
+        var parts = [state.title || ""];
+        state.blocks.forEach(function (b) {
+          if (b.text) parts.push(b.text);
+          if (b.title) parts.push(b.title);
+          if (b.summary) parts.push(b.summary);
+          if (b.code) parts.push(b.code);
+          if (b.author) parts.push(b.author);
+          if (b.caption) parts.push(b.caption);
+          if (b.leftTitle) parts.push(b.leftTitle);
+          if (b.leftText) parts.push(b.leftText);
+          if (b.rightTitle) parts.push(b.rightTitle);
+          if (b.rightText) parts.push(b.rightText);
+          if (b.label) parts.push(b.label);
+          if (b.description) parts.push(b.description);
+          if (b.url) parts.push(b.url);
+          if (b.html) parts.push(b.html.replace(/<[^>]+>/g, " "));
+          if (Array.isArray(b.items)) {
+            b.items.forEach(function (it) {
+              parts.push(typeof it === "string" ? it : (it && it.text) || "");
+            });
+          }
+          if (Array.isArray(b.headers)) parts.push(b.headers.join(" "));
+          if (Array.isArray(b.rows)) {
+            b.rows.forEach(function (r) { parts.push(r.join(" ")); });
+          }
+        });
+        return parts.filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+      }
+
+      function sendSearchIndexNow() {
+        if (!isEmbedded) return;
+        try {
+          global.parent.postMessage({
+            channel: "studyhub",
+            type: "search:index",
+            text: extractSearchableText()
+          }, "*");
+        } catch (_e) {}
+      }
+
+      function scheduleSearchIndex() {
+        if (!isEmbedded) return;
+        if (searchTimer) clearTimeout(searchTimer);
+        searchTimer = setTimeout(function () {
+          searchTimer = null;
+          sendSearchIndexNow();
+        }, 300);
+      }
+
+      function suggestTabTitle(titleText) {
+        if (!isEmbedded) return;
+        var clean = String(titleText || "").trim();
+        if (!clean) return;
+        if (titleSuggestTimer) clearTimeout(titleSuggestTimer);
+        titleSuggestTimer = setTimeout(function () {
+          titleSuggestTimer = null;
+          try {
+            global.parent.postMessage({
+              channel: "studyhub",
+              type: "title:suggest",
+              title: clean
+            }, "*");
+          } catch (_e) {}
+        }, 400);
+      }
+
+      /* ======================================================================
+         Escaping, Inline Formatting & URL Sanitization
+         ====================================================================== */
+      function escapeHtml(str) {
+        return String(str == null ? "" : str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function formatInlineRichText(raw) {
+        var escaped = escapeHtml(raw);
+        escaped = escaped.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+        escaped = escaped.replace(/\*\*([^\n*]+(?:\*[^\n*]+)*)\*\*/g, "<strong>$1</strong>");
+        escaped = escaped.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+        return escaped;
+      }
+
+      function sanitizeUrl(url, allowImageDataUrl) {
+        var trimmed = String(url || "").trim();
+        if (!trimmed) return "";
+        if (/^(javascript|vbscript):/i.test(trimmed)) return "";
+        if (/^data:/i.test(trimmed)) {
+          if (allowImageDataUrl && /^data:image\/(png|jpeg|jpg|gif|webp|avif|bmp|ico);base64,/i.test(trimmed)) {
+            return trimmed;
+          }
+          return "";
+        }
+        return trimmed;
+      }
+
+      function autoResizeTextarea(el) {
+        if (!el) return;
+        el.style.height = "auto";
+        el.style.height = Math.max(el.scrollHeight, 74) + "px";
+      }
+
+      function wrapSelectionInTextarea(textarea, prefix, suffix, blockObj, fieldKey) {
+        var start = textarea.selectionStart || 0;
+        var end = textarea.selectionEnd || 0;
+        var val = textarea.value;
+        var selected = val.slice(start, end) || "Text";
+        var next = val.slice(0, start) + prefix + selected + suffix + val.slice(end);
+        textarea.value = next;
+        blockObj[fieldKey] = next;
+        textarea.focus();
+        textarea.setSelectionRange(start + prefix.length, start + prefix.length + selected.length);
+        autoResizeTextarea(textarea);
+        scheduleSave(false);
+      }
+
+      /* ======================================================================
+         Shared Renderer for Preview & Standalone HTML Export
+         ====================================================================== */
+      function renderSingleBlockHtml(b, idx) {
+        switch (b.type) {
+          case "heading": {
+            var lvl = b.level === 1 || b.level === 3 ? b.level : 2;
+            var tag = "h" + lvl;
+            var cls = "sh-h" + lvl + (b.align === "center" ? " sh-align-center" : "");
+            var txt = b.text && b.text.trim() ? formatInlineRichText(b.text) : "<span style='opacity:0.45'>Leere Überschrift</span>";
+            return "<" + tag + " class=\"" + cls + "\">" + txt + "</" + tag + ">";
+          }
+          case "paragraph": {
+            return "<p class=\"sh-p\">" + (b.text ? formatInlineRichText(b.text) : "") + "</p>";
+          }
+          case "callout": {
+            var v = (b.variant === "ok" || b.variant === "warn" || b.variant === "danger") ? b.variant : "info";
+            var vCls = v === "info" ? "sh-callout" : ("sh-callout sh-callout-" + v);
+            var titleHtml = b.title && b.title.trim() ? "<strong class=\"sh-callout-title\">" + escapeHtml(b.title) + "</strong>" : "";
+            return "<div class=\"" + vCls + "\">" + titleHtml + "<p class=\"sh-callout-body\">" + formatInlineRichText(b.text || "") + "</p></div>";
+          }
+          case "list": {
+            var listTag = b.ordered ? "ol" : "ul";
+            var lis = (b.items || []).map(function (it) {
+              return "<li class=\"sh-li\">" + formatInlineRichText(it || "") + "</li>";
+            }).join("");
+            return "<" + listTag + " class=\"sh-list\">" + lis + "</" + listTag + ">";
+          }
+          case "checklist": {
+            var rows = (b.items || []).map(function (it, itemIdx) {
+              var checkedAttr = it.checked ? " checked" : "";
+              var doneCls = it.checked ? " is-done" : "";
+              var persistKey = "pe-" + escapeHtml(b.id || idx) + "-" + itemIdx;
+              return "<label class=\"sh-check-item" + doneCls + "\" data-block-idx=\"" + idx + "\" data-item-idx=\"" + itemIdx + "\">" +
+                "<input type=\"checkbox\" data-persist=\"" + persistKey + "\"" + checkedAttr + ">" +
+                "<span>" + formatInlineRichText(it.text || "") + "</span>" +
+                "</label>";
+            }).join("");
+            return "<div class=\"sh-checklist\">" + rows + "</div>";
+          }
+          case "details": {
+            var dKey = "pe-det-" + escapeHtml(b.id || idx);
+            return "<details class=\"sh-details\" data-persist=\"" + dKey + "\">" +
+              "<summary>" + escapeHtml(b.summary || "Details") + "</summary>" +
+              "<div class=\"sh-details-body\">" + formatInlineRichText(b.text || "") + "</div>" +
+              "</details>";
+          }
+          case "code": {
+            var langHead = b.lang && b.lang.trim() ? "<div class=\"sh-code-head\">" + escapeHtml(b.lang.trim()) + "</div>" : "";
+            return "<div class=\"sh-code-wrap\">" + langHead + "<pre><code>" + escapeHtml(b.code || "") + "</code></pre></div>";
+          }
+          case "quote": {
+            var auth = b.author && b.author.trim() ? "<footer>— " + escapeHtml(b.author.trim()) + "</footer>" : "";
+            return "<blockquote class=\"sh-quote\"><p>" + formatInlineRichText(b.text || "") + "</p>" + auth + "</blockquote>";
+          }
+          case "table": {
+            var ths = (b.headers || []).map(function (h) {
+              return "<th>" + formatInlineRichText(h || "") + "</th>";
+            }).join("");
+            var trs = (b.rows || []).map(function (r) {
+              var tds = r.map(function (c) {
+                return "<td>" + formatInlineRichText(c || "") + "</td>";
+              }).join("");
+              return "<tr>" + tds + "</tr>";
+            }).join("");
+            return "<div class=\"sh-table-wrap\"><table class=\"sh-table\"><thead><tr>" + ths + "</tr></thead><tbody>" + trs + "</tbody></table></div>";
+          }
+          case "image": {
+            var safeSrc = sanitizeUrl(b.src, true);
+            var sizeCls = b.size === "sm" ? " is-sm" : (b.size === "full" ? "" : " is-md");
+            var imgTag = safeSrc
+              ? "<img src=\"" + escapeHtml(safeSrc) + "\" alt=\"" + escapeHtml(b.caption || "Bild") + "\">"
+              : "<div style=\"padding:24px;color:var(--text-muted);font-size:13px;\">Kein Bild ausgewählt</div>";
+            var capTag = b.caption && b.caption.trim() ? "<figcaption>" + escapeHtml(b.caption.trim()) + "</figcaption>" : "";
+            return "<figure class=\"sh-figure" + sizeCls + "\">" + imgTag + capTag + "</figure>";
+          }
+          case "columns": {
+            return "<div class=\"sh-cols\">" +
+              "<div class=\"sh-col-card\"><h4>" + escapeHtml(b.leftTitle || "") + "</h4><p>" + formatInlineRichText(b.leftText || "") + "</p></div>" +
+              "<div class=\"sh-col-card\"><h4>" + escapeHtml(b.rightTitle || "") + "</h4><p>" + formatInlineRichText(b.rightText || "") + "</p></div>" +
+              "</div>";
+          }
+          case "link": {
+            var safeHref = sanitizeUrl(b.url, false) || "#";
+            var labelText = escapeHtml(b.label || b.url || "Link öffnen");
+            var targetAttrs = safeHref === "#" ? "" : " target=\"_blank\" rel=\"noopener noreferrer\"";
+            if (b.style === "button") {
+              return "<a class=\"sh-link-btn\" href=\"" + escapeHtml(safeHref) + "\"" + targetAttrs + ">" + labelText + " ↗</a>";
+            }
+            var descHtml = b.description && b.description.trim() ? "<span>" + escapeHtml(b.description.trim()) + "</span>" : "";
+            return "<a class=\"sh-link-card\" href=\"" + escapeHtml(safeHref) + "\"" + targetAttrs + "><strong>" + labelText + " ↗</strong>" + descHtml + "</a>";
+          }
+          case "divider": {
+            if (b.label && b.label.trim()) {
+              return "<div class=\"sh-divider\"><span>" + escapeHtml(b.label.trim()) + "</span></div>";
+            }
+            return "<div class=\"sh-divider is-plain\" role=\"separator\"></div>";
+          }
+          case "raw-html": {
+            return "<div class=\"sh-raw-html\">" + String(b.html || "") + "</div>";
+          }
+          default:
+            return "";
+        }
+      }
+
+      function renderBlocksToHtml(blocks) {
+        return (blocks || []).map(function (b, idx) {
+          return renderSingleBlockHtml(b, idx);
+        }).join("\n");
+      }
+
+      /* ======================================================================
+         Box-by-Box Editor Rendering
+         ====================================================================== */
+      function createInsertDivider(index) {
+        var bar = document.createElement("div");
+        bar.className = "pe-insert-bar";
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "pe-insert-btn";
+        btn.textContent = "+ Hier einfügen";
+        btn.addEventListener("click", function () {
+          openElementPicker(index);
+        });
+        bar.appendChild(btn);
+        return bar;
+      }
+
+      function clearBlockDragClasses() {
+        var els = dom.blocksCanvas.querySelectorAll(".pe-block");
+        for (var i = 0; i < els.length; i++) {
+          els[i].classList.remove("is-dragging", "drop-before", "drop-after");
+          els[i].draggable = false;
+        }
+      }
+
+      function moveBlock(fromIdx, toIdx) {
+        if (fromIdx < 0 || fromIdx >= state.blocks.length || toIdx < 0 || toIdx >= state.blocks.length || fromIdx === toIdx) {
+          return;
+        }
+        var item = state.blocks.splice(fromIdx, 1)[0];
+        state.blocks.splice(toIdx, 0, item);
+        renderEditor();
+        scheduleSave(false);
+      }
+
+      function duplicateBlock(idx) {
+        var src = state.blocks[idx];
+        if (!src) return;
+        var clone = JSON.parse(JSON.stringify(src));
+        clone.id = genId();
+        state.blocks.splice(idx + 1, 0, clone);
+        renderEditor();
+        scheduleSave(false);
+      }
+
+      function deleteBlock(idx) {
+        state.blocks.splice(idx, 1);
+        renderEditor();
+        scheduleSave(false);
+      }
+
+      function insertBlockAt(type, index) {
+        var blk = createDefaultBlock(type);
+        var pos = typeof index === "number" ? Math.max(0, Math.min(index, state.blocks.length)) : state.blocks.length;
+        state.blocks.splice(pos, 0, blk);
+        renderEditor();
+        scheduleSave(false);
+        // Focus first text control inside the newly created block
+        var blockEl = dom.blocksCanvas.querySelector('[data-block-id="' + blk.id + '"]');
+        if (blockEl) {
+          var firstInput = blockEl.querySelector("input[type='text'], input[type='url'], textarea");
+          if (firstInput) {
+            firstInput.focus();
+          }
+          try {
+            blockEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          } catch (_e) {}
+        }
+      }
+
+      function makePill(text, isActive, extraCls, onClick) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "pe-pill" + (isActive ? " is-active" : "") + (extraCls ? " " + extraCls : "");
+        btn.textContent = text;
+        btn.addEventListener("click", onClick);
+        return btn;
+      }
+
+      function buildBlockControls(b, blockEl) {
+        var group = document.createElement("div");
+        group.className = "pe-pill-group";
+
+        if (b.type === "heading") {
+          [1, 2, 3].forEach(function (lvl) {
+            group.appendChild(makePill("H" + lvl, b.level === lvl, "", function () {
+              b.level = lvl;
+              renderEditor();
+              scheduleSave(false);
+            }));
+          });
+          var alignGroup = document.createElement("div");
+          alignGroup.className = "pe-pill-group";
+          alignGroup.appendChild(makePill("Links", b.align !== "center", "", function () {
+            b.align = "left";
+            renderEditor();
+            scheduleSave(false);
+          }));
+          alignGroup.appendChild(makePill("Zentriert", b.align === "center", "", function () {
+            b.align = "center";
+            renderEditor();
+            scheduleSave(false);
+          }));
+          var wrap = document.createDocumentFragment();
+          wrap.appendChild(group);
+          wrap.appendChild(alignGroup);
+          return wrap;
+        }
+
+        if (b.type === "callout") {
+          var variants = [
+            { id: "info", label: "Info", cls: "" },
+            { id: "ok", label: "Tipp", cls: "is-variant-ok" },
+            { id: "warn", label: "Warnung", cls: "is-variant-warn" },
+            { id: "danger", label: "Wichtig", cls: "is-variant-danger" }
+          ];
+          variants.forEach(function (v) {
+            group.appendChild(makePill(v.label, (b.variant || "info") === v.id, v.cls, function () {
+              b.variant = v.id;
+              renderEditor();
+              scheduleSave(false);
+            }));
+          });
+          return group;
+        }
+
+        if (b.type === "list") {
+          group.appendChild(makePill("• Punkte", !b.ordered, "", function () {
+            b.ordered = false;
+            renderEditor();
+            scheduleSave(false);
+          }));
+          group.appendChild(makePill("1. Nummeriert", Boolean(b.ordered), "", function () {
+            b.ordered = true;
+            renderEditor();
+            scheduleSave(false);
+          }));
+          return group;
+        }
+
+        if (b.type === "image") {
+          [
+            { id: "sm", label: "Klein" },
+            { id: "md", label: "Mittel" },
+            { id: "full", label: "Voll" }
+          ].forEach(function (sz) {
+            group.appendChild(makePill(sz.label, (b.size || "md") === sz.id, "", function () {
+              b.size = sz.id;
+              renderEditor();
+              scheduleSave(false);
+            }));
+          });
+          return group;
+        }
+
+        if (b.type === "link") {
+          group.appendChild(makePill("Karte", b.style !== "button", "", function () {
+            b.style = "card";
+            renderEditor();
+            scheduleSave(false);
+          }));
+          group.appendChild(makePill("Button", b.style === "button", "", function () {
+            b.style = "button";
+            renderEditor();
+            scheduleSave(false);
+          }));
+          return group;
+        }
+
+        return null;
+      }
+
+      function buildBlockBody(b) {
+        var body = document.createElement("div");
+        body.className = "pe-block-body";
+
+        if (b.type === "heading") {
+          var inp = document.createElement("input");
+          inp.type = "text";
+          inp.className = "pe-input pe-input-h" + (b.level === 1 || b.level === 3 ? b.level : 2);
+          if (b.align === "center") inp.style.textAlign = "center";
+          inp.value = b.text || "";
+          inp.placeholder = b.placeholder || "Überschrift eingeben…";
+          inp.addEventListener("input", function () {
+            b.text = inp.value;
+            scheduleSave(false);
+          });
+          body.appendChild(inp);
+          return body;
+        }
+
+        if (b.type === "paragraph") {
+          var bar = document.createElement("div");
+          bar.className = "pe-format-bar";
+          var btns = document.createElement("div");
+          btns.className = "pe-format-btns";
+
+          var ta = document.createElement("textarea");
+          ta.className = "pe-textarea";
+          ta.value = b.text || "";
+          ta.placeholder = "Eigenen Text eingeben…";
+
+          [
+            { label: "Fett", p: "**", s: "**" },
+            { label: "Kursiv", p: "*", s: "*" },
+            { label: "Code", p: "`", s: "`" }
+          ].forEach(function (fmt) {
+            var fb = document.createElement("button");
+            fb.type = "button";
+            fb.className = "pe-btn pe-btn-sm";
+            fb.textContent = fmt.label;
+            fb.addEventListener("click", function () {
+              wrapSelectionInTextarea(ta, fmt.p, fmt.s, b, "text");
+            });
+            btns.appendChild(fb);
+          });
+
+          var hint = document.createElement("span");
+          hint.className = "pe-format-hint";
+          hint.textContent = "Tipp: **fett**, *kursiv*, `code`";
+
+          bar.appendChild(btns);
+          bar.appendChild(hint);
+
+          ta.addEventListener("input", function () {
+            b.text = ta.value;
+            autoResizeTextarea(ta);
+            scheduleSave(false);
+          });
+          setTimeout(function () { autoResizeTextarea(ta); }, 0);
+
+          body.appendChild(bar);
+          body.appendChild(ta);
+          return body;
+        }
+
+        if (b.type === "callout") {
+          var strip = document.createElement("div");
+          strip.className = "pe-callout-preview-strip" + (b.variant && b.variant !== "info" ? " is-" + b.variant : "");
+
+          var titleInp = document.createElement("input");
+          titleInp.type = "text";
+          titleInp.className = "pe-input";
+          titleInp.style.fontWeight = "600";
+          titleInp.value = b.title || "";
+          titleInp.placeholder = "Titel der Box (z. B. Merksatz, Tipp, Achtung)…";
+          titleInp.addEventListener("input", function () {
+            b.title = titleInp.value;
+            scheduleSave(false);
+          });
+
+          var cTa = document.createElement("textarea");
+          cTa.className = "pe-textarea";
+          cTa.value = b.text || "";
+          cTa.placeholder = "Inhalt der Hinweisbox…";
+          cTa.addEventListener("input", function () {
+            b.text = cTa.value;
+            autoResizeTextarea(cTa);
+            scheduleSave(false);
+          });
+          setTimeout(function () { autoResizeTextarea(cTa); }, 0);
+
+          strip.appendChild(titleInp);
+          strip.appendChild(cTa);
+          body.appendChild(strip);
+          return body;
+        }
+
+        if (b.type === "list") {
+          var rowsWrap = document.createElement("div");
+          rowsWrap.className = "pe-list-rows";
+
+          (b.items || []).forEach(function (val, itemIdx) {
+            var row = document.createElement("div");
+            row.className = "pe-list-row";
+
+            var marker = document.createElement("span");
+            marker.className = "pe-list-marker";
+            marker.textContent = b.ordered ? (itemIdx + 1) + "." : "•";
+
+            var itemInp = document.createElement("input");
+            itemInp.type = "text";
+            itemInp.className = "pe-input";
+            itemInp.value = val || "";
+            itemInp.placeholder = "Listenpunkt " + (itemIdx + 1) + "…";
+            itemInp.addEventListener("input", function () {
+              b.items[itemIdx] = itemInp.value;
+              scheduleSave(false);
+            });
+            itemInp.addEventListener("keydown", function (e) {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                b.items.splice(itemIdx + 1, 0, "");
+                renderEditor();
+                scheduleSave(false);
+                var nextEl = dom.blocksCanvas.querySelector('[data-block-id="' + b.id + '"] .pe-list-row:nth-child(' + (itemIdx + 2) + ') input');
+                if (nextEl) nextEl.focus();
+              }
+            });
+
+            var delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "pe-icon-btn is-danger";
+            delBtn.title = "Punkt entfernen";
+            delBtn.textContent = "✕";
+            delBtn.disabled = b.items.length <= 1;
+            delBtn.addEventListener("click", function () {
+              b.items.splice(itemIdx, 1);
+              renderEditor();
+              scheduleSave(false);
+            });
+
+            row.appendChild(marker);
+            row.appendChild(itemInp);
+            row.appendChild(delBtn);
+            rowsWrap.appendChild(row);
+          });
+
+          var addItemBtn = document.createElement("button");
+          addItemBtn.type = "button";
+          addItemBtn.className = "pe-btn pe-btn-sm";
+          addItemBtn.style.alignSelf = "flex-start";
+          addItemBtn.textContent = "+ Punkt hinzufügen";
+          addItemBtn.addEventListener("click", function () {
+            b.items.push("");
+            renderEditor();
+            scheduleSave(false);
+            var inputs = dom.blocksCanvas.querySelectorAll('[data-block-id="' + b.id + '"] .pe-list-row input');
+            if (inputs.length) inputs[inputs.length - 1].focus();
+          });
+
+          body.appendChild(rowsWrap);
+          body.appendChild(addItemBtn);
+          return body;
+        }
+
+        if (b.type === "checklist") {
+          var checkWrap = document.createElement("div");
+          checkWrap.className = "pe-list-rows";
+
+          (b.items || []).forEach(function (it, itemIdx) {
+            var row = document.createElement("div");
+            row.className = "pe-list-row";
+
+            var cb = document.createElement("input");
+            cb.type = "checkbox";
+            cb.checked = Boolean(it.checked);
+            cb.style.width = "17px";
+            cb.style.height = "17px";
+            cb.style.accentColor = "var(--accent)";
+            cb.addEventListener("change", function () {
+              it.checked = cb.checked;
+              scheduleSave(false);
+            });
+
+            var itemInp = document.createElement("input");
+            itemInp.type = "text";
+            itemInp.className = "pe-input";
+            itemInp.value = it.text || "";
+            itemInp.placeholder = "Aufgabe " + (itemIdx + 1) + "…";
+            itemInp.addEventListener("input", function () {
+              it.text = itemInp.value;
+              scheduleSave(false);
+            });
+            itemInp.addEventListener("keydown", function (e) {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                b.items.splice(itemIdx + 1, 0, { text: "", checked: false });
+                renderEditor();
+                scheduleSave(false);
+                var nextEl = dom.blocksCanvas.querySelector('[data-block-id="' + b.id + '"] .pe-list-row:nth-child(' + (itemIdx + 2) + ') input[type="text"]');
+                if (nextEl) nextEl.focus();
+              }
+            });
+
+            var delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "pe-icon-btn is-danger";
+            delBtn.title = "Aufgabe entfernen";
+            delBtn.textContent = "✕";
+            delBtn.disabled = b.items.length <= 1;
+            delBtn.addEventListener("click", function () {
+              b.items.splice(itemIdx, 1);
+              renderEditor();
+              scheduleSave(false);
+            });
+
+            row.appendChild(cb);
+            row.appendChild(itemInp);
+            row.appendChild(delBtn);
+            checkWrap.appendChild(row);
+          });
+
+          var addTaskBtn = document.createElement("button");
+          addTaskBtn.type = "button";
+          addTaskBtn.className = "pe-btn pe-btn-sm";
+          addTaskBtn.style.alignSelf = "flex-start";
+          addTaskBtn.textContent = "+ Aufgabe hinzufügen";
+          addTaskBtn.addEventListener("click", function () {
+            b.items.push({ text: "", checked: false });
+            renderEditor();
+            scheduleSave(false);
+            var inputs = dom.blocksCanvas.querySelectorAll('[data-block-id="' + b.id + '"] .pe-list-row input[type="text"]');
+            if (inputs.length) inputs[inputs.length - 1].focus();
+          });
+
+          body.appendChild(checkWrap);
+          body.appendChild(addTaskBtn);
+          return body;
+        }
+
+        if (b.type === "details") {
+          var sumInp = document.createElement("input");
+          sumInp.type = "text";
+          sumInp.className = "pe-input";
+          sumInp.style.fontWeight = "600";
+          sumInp.value = b.summary || "";
+          sumInp.placeholder = "Titel der Aufklapp-Box (z. B. Lösung anzeigen)…";
+          sumInp.addEventListener("input", function () {
+            b.summary = sumInp.value;
+            scheduleSave(false);
+          });
+
+          var dTa = document.createElement("textarea");
+          dTa.className = "pe-textarea";
+          dTa.value = b.text || "";
+          dTa.placeholder = "Verborgener Inhalt beim Aufklappen…";
+          dTa.addEventListener("input", function () {
+            b.text = dTa.value;
+            autoResizeTextarea(dTa);
+            scheduleSave(false);
+          });
+          setTimeout(function () { autoResizeTextarea(dTa); }, 0);
+
+          body.appendChild(sumInp);
+          body.appendChild(dTa);
+          return body;
+        }
+
+        if (b.type === "code") {
+          var langInp = document.createElement("input");
+          langInp.type = "text";
+          langInp.className = "pe-input";
+          langInp.style.maxWidth = "220px";
+          langInp.value = b.lang || "";
+          langInp.placeholder = "Sprache (z. B. python, js, html)…";
+          langInp.addEventListener("input", function () {
+            b.lang = langInp.value;
+            scheduleSave(false);
+          });
+
+          var codeTa = document.createElement("textarea");
+          codeTa.className = "pe-textarea pe-textarea-mono";
+          codeTa.spellcheck = false;
+          codeTa.value = b.code || "";
+          codeTa.placeholder = "Code hier eingeben…";
+          codeTa.addEventListener("input", function () {
+            b.code = codeTa.value;
+            autoResizeTextarea(codeTa);
+            scheduleSave(false);
+          });
+          setTimeout(function () { autoResizeTextarea(codeTa); }, 0);
+
+          body.appendChild(langInp);
+          body.appendChild(codeTa);
+          return body;
+        }
+
+        if (b.type === "quote") {
+          var qTa = document.createElement("textarea");
+          qTa.className = "pe-textarea";
+          qTa.value = b.text || "";
+          qTa.placeholder = "Zitat-Text eingeben…";
+          qTa.addEventListener("input", function () {
+            b.text = qTa.value;
+            autoResizeTextarea(qTa);
+            scheduleSave(false);
+          });
+          setTimeout(function () { autoResizeTextarea(qTa); }, 0);
+
+          var authInp = document.createElement("input");
+          authInp.type = "text";
+          authInp.className = "pe-input";
+          authInp.value = b.author || "";
+          authInp.placeholder = "Quelle / Autor (optional)…";
+          authInp.addEventListener("input", function () {
+            b.author = authInp.value;
+            scheduleSave(false);
+          });
+
+          body.appendChild(qTa);
+          body.appendChild(authInp);
+          return body;
+        }
+
+        if (b.type === "table") {
+          var tWrap = document.createElement("div");
+          tWrap.className = "pe-table-editor-wrap";
+          var tbl = document.createElement("table");
+          tbl.className = "pe-table-editor";
+
+          var thead = document.createElement("thead");
+          var htr = document.createElement("tr");
+          b.headers.forEach(function (h, cIdx) {
+            var th = document.createElement("th");
+            var cellBox = document.createElement("div");
+            cellBox.className = "pe-col-head-cell";
+            var hInp = document.createElement("input");
+            hInp.type = "text";
+            hInp.value = h || "";
+            hInp.placeholder = "Spalte " + (cIdx + 1);
+            hInp.addEventListener("input", function () {
+              b.headers[cIdx] = hInp.value;
+              scheduleSave(false);
+            });
+            var delColBtn = document.createElement("button");
+            delColBtn.type = "button";
+            delColBtn.className = "pe-icon-btn is-danger";
+            delColBtn.title = "Spalte löschen";
+            delColBtn.textContent = "✕";
+            delColBtn.disabled = b.headers.length <= 1;
+            delColBtn.addEventListener("click", function () {
+              b.headers.splice(cIdx, 1);
+              b.rows.forEach(function (r) { r.splice(cIdx, 1); });
+              renderEditor();
+              scheduleSave(false);
+            });
+            cellBox.appendChild(hInp);
+            cellBox.appendChild(delColBtn);
+            th.appendChild(cellBox);
+            htr.appendChild(th);
+          });
+          var extraTh = document.createElement("th");
+          extraTh.style.width = "36px";
+          htr.appendChild(extraTh);
+          thead.appendChild(htr);
+
+          var tbody = document.createElement("tbody");
+          b.rows.forEach(function (row, rIdx) {
+            var tr = document.createElement("tr");
+            row.forEach(function (cell, cIdx) {
+              var td = document.createElement("td");
+              var cInp = document.createElement("input");
+              cInp.type = "text";
+              cInp.value = cell || "";
+              cInp.placeholder = "Wert…";
+              cInp.addEventListener("input", function () {
+                b.rows[rIdx][cIdx] = cInp.value;
+                scheduleSave(false);
+              });
+              td.appendChild(cInp);
+              tr.appendChild(td);
+            });
+            var actTd = document.createElement("td");
+            actTd.style.textAlign = "center";
+            var delRowBtn = document.createElement("button");
+            delRowBtn.type = "button";
+            delRowBtn.className = "pe-icon-btn is-danger";
+            delRowBtn.title = "Zeile löschen";
+            delRowBtn.textContent = "✕";
+            delRowBtn.disabled = b.rows.length <= 1;
+            delRowBtn.addEventListener("click", function () {
+              b.rows.splice(rIdx, 1);
+              renderEditor();
+              scheduleSave(false);
+            });
+            actTd.appendChild(delRowBtn);
+            tr.appendChild(actTd);
+            tbody.appendChild(tr);
+          });
+
+          tbl.appendChild(thead);
+          tbl.appendChild(tbody);
+          tWrap.appendChild(tbl);
+
+          var tBtns = document.createElement("div");
+          tBtns.style.display = "flex";
+          tBtns.style.gap = "8px";
+          tBtns.style.flexWrap = "wrap";
+
+          var addRowBtn = document.createElement("button");
+          addRowBtn.type = "button";
+          addRowBtn.className = "pe-btn pe-btn-sm";
+          addRowBtn.textContent = "+ Zeile";
+          addRowBtn.addEventListener("click", function () {
+            b.rows.push(b.headers.map(function () { return ""; }));
+            renderEditor();
+            scheduleSave(false);
+          });
+
+          var addColBtn = document.createElement("button");
+          addColBtn.type = "button";
+          addColBtn.className = "pe-btn pe-btn-sm";
+          addColBtn.textContent = "+ Spalte";
+          addColBtn.addEventListener("click", function () {
+            b.headers.push("Spalte " + (b.headers.length + 1));
+            b.rows.forEach(function (r) { r.push(""); });
+            renderEditor();
+            scheduleSave(false);
+          });
+
+          tBtns.appendChild(addRowBtn);
+          tBtns.appendChild(addColBtn);
+          body.appendChild(tWrap);
+          body.appendChild(tBtns);
+          return body;
+        }
+
+        if (b.type === "image") {
+          var imgRow = document.createElement("div");
+          imgRow.style.display = "flex";
+          imgRow.style.gap = "8px";
+          imgRow.style.flexWrap = "wrap";
+
+          var urlInp = document.createElement("input");
+          urlInp.type = "url";
+          urlInp.className = "pe-input";
+          urlInp.style.flex = "1 1 240px";
+          urlInp.value = (b.src && b.src.indexOf("data:") === 0) ? "" : (b.src || "");
+          urlInp.placeholder = b.src && b.src.indexOf("data:") === 0 ? "Lokales Bild geladen (oder neue URL eingeben)…" : "Bild-URL einfügen (https://… oder relativer Pfad)…";
+          urlInp.addEventListener("input", function () {
+            b.src = urlInp.value.trim();
+            updateImgPreview();
+            scheduleSave(false);
+          });
+
+          var uploadBtn = document.createElement("button");
+          uploadBtn.type = "button";
+          uploadBtn.className = "pe-btn";
+          uploadBtn.textContent = "Bilddatei wählen…";
+
+          var fileInp = document.createElement("input");
+          fileInp.type = "file";
+          fileInp.accept = "image/*";
+          fileInp.hidden = true;
+
+          uploadBtn.addEventListener("click", function () {
+            fileInp.value = "";
+            fileInp.click();
+          });
+          fileInp.addEventListener("change", function () {
+            var file = fileInp.files && fileInp.files[0];
+            if (!file) return;
+            var reader = new FileReader();
+            reader.onload = function () {
+              if (typeof reader.result === "string") {
+                b.src = reader.result;
+                urlInp.value = "";
+                urlInp.placeholder = "Lokales Bild: " + file.name;
+                updateImgPreview();
+                scheduleSave(false);
+              }
+            };
+            reader.readAsDataURL(file);
+          });
+
+          imgRow.appendChild(urlInp);
+          imgRow.appendChild(uploadBtn);
+          imgRow.appendChild(fileInp);
+
+          var previewBox = document.createElement("div");
+          previewBox.className = "pe-img-preview-box";
+          function updateImgPreview() {
+            previewBox.textContent = "";
+            var safe = sanitizeUrl(b.src, true);
+            if (safe) {
+              var im = document.createElement("img");
+              im.src = safe;
+              im.alt = b.caption || "Bildvorschau";
+              previewBox.appendChild(im);
+            } else {
+              var msg = document.createElement("span");
+              msg.style.fontSize = "12.5px";
+              msg.style.color = "var(--text-muted)";
+              msg.textContent = "Noch kein Bild gewählt.";
+              previewBox.appendChild(msg);
+            }
+          }
+          updateImgPreview();
+
+          var capInp = document.createElement("input");
+          capInp.type = "text";
+          capInp.className = "pe-input";
+          capInp.value = b.caption || "";
+          capInp.placeholder = "Bildunterschrift (optional)…";
+          capInp.addEventListener("input", function () {
+            b.caption = capInp.value;
+            scheduleSave(false);
+          });
+
+          body.appendChild(imgRow);
+          body.appendChild(previewBox);
+          body.appendChild(capInp);
+          return body;
+        }
+
+        if (b.type === "columns") {
+          var grid = document.createElement("div");
+          grid.className = "pe-grid-2";
+
+          function makeCol(titleKey, textKey, label) {
+            var col = document.createElement("div");
+            col.className = "pe-field-row";
+            var lbl = document.createElement("span");
+            lbl.className = "pe-field-label";
+            lbl.textContent = label;
+            var tInp = document.createElement("input");
+            tInp.type = "text";
+            tInp.className = "pe-input";
+            tInp.style.fontWeight = "600";
+            tInp.value = b[titleKey] || "";
+            tInp.placeholder = "Spalten-Überschrift…";
+            tInp.addEventListener("input", function () {
+              b[titleKey] = tInp.value;
+              scheduleSave(false);
+            });
+            var ta = document.createElement("textarea");
+            ta.className = "pe-textarea";
+            ta.value = b[textKey] || "";
+            ta.placeholder = "Text für " + label + "…";
+            ta.addEventListener("input", function () {
+              b[textKey] = ta.value;
+              autoResizeTextarea(ta);
+              scheduleSave(false);
+            });
+            setTimeout(function () { autoResizeTextarea(ta); }, 0);
+            col.appendChild(lbl);
+            col.appendChild(tInp);
+            col.appendChild(ta);
+            return col;
+          }
+
+          grid.appendChild(makeCol("leftTitle", "leftText", "Linke Spalte"));
+          grid.appendChild(makeCol("rightTitle", "rightText", "Rechte Spalte"));
+          body.appendChild(grid);
+          return body;
+        }
+
+        if (b.type === "link") {
+          var lGrid = document.createElement("div");
+          lGrid.className = "pe-grid-2";
+
+          var lblInp = document.createElement("input");
+          lblInp.type = "text";
+          lblInp.className = "pe-input";
+          lblInp.value = b.label || "";
+          lblInp.placeholder = "Link-Titel (z. B. Dokumentation)…";
+          lblInp.addEventListener("input", function () {
+            b.label = lblInp.value;
+            scheduleSave(false);
+          });
+
+          var hrefInp = document.createElement("input");
+          hrefInp.type = "url";
+          hrefInp.className = "pe-input";
+          hrefInp.value = b.url || "";
+          hrefInp.placeholder = "URL (https://… oder #abschnitt)…";
+          hrefInp.addEventListener("input", function () {
+            b.url = hrefInp.value;
+            scheduleSave(false);
+          });
+
+          lGrid.appendChild(lblInp);
+          lGrid.appendChild(hrefInp);
+
+          var descInp = document.createElement("input");
+          descInp.type = "text";
+          descInp.className = "pe-input";
+          descInp.value = b.description || "";
+          descInp.placeholder = "Kurze Beschreibung (nur bei Karten-Stil)…";
+          descInp.addEventListener("input", function () {
+            b.description = descInp.value;
+            scheduleSave(false);
+          });
+
+          body.appendChild(lGrid);
+          body.appendChild(descInp);
+          return body;
+        }
+
+        if (b.type === "divider") {
+          var divInp = document.createElement("input");
+          divInp.type = "text";
+          divInp.className = "pe-input";
+          divInp.value = b.label || "";
+          divInp.placeholder = "Optionales Abschnitts-Label auf der Trennlinie…";
+          divInp.addEventListener("input", function () {
+            b.label = divInp.value;
+            scheduleSave(false);
+          });
+          body.appendChild(divInp);
+          return body;
+        }
+
+        if (b.type === "raw-html") {
+          var rawTa = document.createElement("textarea");
+          rawTa.className = "pe-textarea pe-textarea-mono";
+          rawTa.spellcheck = false;
+          rawTa.value = b.html || "";
+          rawTa.placeholder = "<div class=\"mein-block\">Eigenes HTML…</div>";
+          rawTa.addEventListener("input", function () {
+            b.html = rawTa.value;
+            autoResizeTextarea(rawTa);
+            scheduleSave(false);
+          });
+          setTimeout(function () { autoResizeTextarea(rawTa); }, 0);
+          body.appendChild(rawTa);
+          return body;
+        }
+
+        return body;
+      }
+
+      function renderEditor() {
+        dom.blocksCanvas.textContent = "";
+        dom.blocksCanvas.appendChild(createInsertDivider(0));
+
+        state.blocks.forEach(function (b, idx) {
+          var metaInfo = BLOCK_META[b.type] || { icon: "□", label: b.type };
+
+          var card = document.createElement("article");
+          card.className = "pe-block";
+          card.dataset.blockId = b.id;
+          card.dataset.blockIndex = String(idx);
+          card.draggable = false;
+
+          card.addEventListener("dragstart", function (e) {
+            if (draggedBlockIdx === null) {
+              e.preventDefault();
+              return;
+            }
+            card.classList.add("is-dragging");
+            if (e.dataTransfer) {
+              e.dataTransfer.effectAllowed = "move";
+              e.dataTransfer.setData("text/plain", b.id);
+            }
+          });
+          card.addEventListener("dragend", function () {
+            draggedBlockIdx = null;
+            clearBlockDragClasses();
+          });
+          card.addEventListener("dragover", function (e) {
+            if (draggedBlockIdx === null || draggedBlockIdx === idx) return;
+            e.preventDefault();
+            var rect = card.getBoundingClientRect();
+            var after = (e.clientY - rect.top) > (rect.height / 2);
+            card.classList.toggle("drop-before", !after);
+            card.classList.toggle("drop-after", after);
+          });
+          card.addEventListener("dragleave", function () {
+            card.classList.remove("drop-before", "drop-after");
+          });
+          card.addEventListener("drop", function (e) {
+            if (draggedBlockIdx === null || draggedBlockIdx === idx) return;
+            e.preventDefault();
+            var rect = card.getBoundingClientRect();
+            var after = (e.clientY - rect.top) > (rect.height / 2);
+            var from = draggedBlockIdx;
+            var target = after ? (from < idx ? idx : idx + 1) : (from < idx ? idx - 1 : idx);
+            draggedBlockIdx = null;
+            clearBlockDragClasses();
+            moveBlock(from, Math.max(0, Math.min(target, state.blocks.length - 1)));
+          });
+
+          var head = document.createElement("div");
+          head.className = "pe-block-head";
+
+          var left = document.createElement("div");
+          left.className = "pe-block-head-left";
+
+          var handle = document.createElement("span");
+          handle.className = "pe-drag-handle";
+          handle.title = "Ziehen zum Sortieren";
+          handle.textContent = "⠿";
+          handle.addEventListener("pointerdown", function () {
+            draggedBlockIdx = idx;
+            card.draggable = true;
+          });
+          handle.addEventListener("pointerup", function () {
+            card.draggable = false;
+          });
+
+          var badge = document.createElement("span");
+          badge.className = "pe-block-type-badge";
+          badge.textContent = metaInfo.icon + " " + metaInfo.label;
+
+          left.appendChild(handle);
+          left.appendChild(badge);
+
+          var customControls = buildBlockControls(b, card);
+          if (customControls) {
+            left.appendChild(customControls);
+          }
+
+          var actions = document.createElement("div");
+          actions.className = "pe-block-actions";
+
+          var upBtn = document.createElement("button");
+          upBtn.type = "button";
+          upBtn.className = "pe-icon-btn";
+          upBtn.title = "Nach oben";
+          upBtn.textContent = "↑";
+          upBtn.disabled = idx === 0;
+          upBtn.addEventListener("click", function () { moveBlock(idx, idx - 1); });
+
+          var downBtn = document.createElement("button");
+          downBtn.type = "button";
+          downBtn.className = "pe-icon-btn";
+          downBtn.title = "Nach unten";
+          downBtn.textContent = "↓";
+          downBtn.disabled = idx === state.blocks.length - 1;
+          downBtn.addEventListener("click", function () { moveBlock(idx, idx + 1); });
+
+          var dupBtn = document.createElement("button");
+          dupBtn.type = "button";
+          dupBtn.className = "pe-icon-btn";
+          dupBtn.title = "Box duplizieren";
+          dupBtn.textContent = "⧉";
+          dupBtn.addEventListener("click", function () { duplicateBlock(idx); });
+
+          var delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "pe-icon-btn is-danger";
+          delBtn.title = "Box löschen";
+          delBtn.textContent = "✕";
+          delBtn.addEventListener("click", function () { deleteBlock(idx); });
+
+          actions.appendChild(upBtn);
+          actions.appendChild(downBtn);
+          actions.appendChild(dupBtn);
+          actions.appendChild(delBtn);
+
+          head.appendChild(left);
+          head.appendChild(actions);
+
+          card.appendChild(head);
+          card.appendChild(buildBlockBody(b));
+
+          dom.blocksCanvas.appendChild(card);
+          dom.blocksCanvas.appendChild(createInsertDivider(idx + 1));
+        });
+
+        if (searchQuery.trim()) {
+          applySearchHighlight(searchQuery);
+        }
+      }
+
+      /* ======================================================================
+         Preview Rendering & View Mode Toggle
+         ====================================================================== */
+      function renderPreview() {
+        dom.previewSurface.textContent = "";
+        if (!state.blocks.length) {
+          var empty = document.createElement("div");
+          empty.className = "pe-preview-empty";
+          empty.textContent = "Noch keine Elemente vorhanden. Wechsle auf „Bearbeiten“, um Bausteine hinzuzufügen.";
+          dom.previewSurface.appendChild(empty);
+          return;
+        }
+        dom.previewSurface.innerHTML = renderBlocksToHtml(state.blocks);
+
+        // Sync interactive checkboxes in preview back into state
+        var checks = dom.previewSurface.querySelectorAll('.sh-check-item input[type="checkbox"]');
+        for (var i = 0; i < checks.length; i++) {
+          (function (cb) {
+            cb.addEventListener("change", function () {
+              var lbl = cb.closest(".sh-check-item");
+              if (!lbl) return;
+              var bIdx = Number(lbl.dataset.blockIdx);
+              var iIdx = Number(lbl.dataset.itemIdx);
+              var blk = state.blocks[bIdx];
+              if (blk && blk.items && blk.items[iIdx]) {
+                blk.items[iIdx].checked = cb.checked;
+                lbl.classList.toggle("is-done", cb.checked);
+                scheduleSave(false);
+              }
+            });
+          })(checks[i]);
+        }
+
+        if (searchQuery.trim()) {
+          applySearchHighlight(searchQuery);
+        }
+      }
+
+      function setMode(nextMode) {
+        mode = nextMode === "preview" ? "preview" : "edit";
+        var isEdit = mode === "edit";
+        dom.modeEditBtn.classList.toggle("is-active", isEdit);
+        dom.modeEditBtn.setAttribute("aria-selected", isEdit ? "true" : "false");
+        dom.modePreviewBtn.classList.toggle("is-active", !isEdit);
+        dom.modePreviewBtn.setAttribute("aria-selected", !isEdit ? "true" : "false");
+        dom.editorView.hidden = !isEdit;
+        dom.previewView.hidden = isEdit;
+        if (isEdit) {
+          renderEditor();
+        } else {
+          renderPreview();
+        }
+      }
+
+      /* ======================================================================
+         Element Picker Modal
+         ====================================================================== */
+      function buildElementPicker() {
+        dom.elementPickerBody.textContent = "";
+        BLOCK_GROUPS.forEach(function (group) {
+          var sec = document.createElement("section");
+          var h = document.createElement("h3");
+          h.className = "pe-picker-group-title";
+          h.textContent = group.title;
+          sec.appendChild(h);
+
+          var grid = document.createElement("div");
+          grid.className = "pe-picker-grid";
+          group.items.forEach(function (item) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "pe-picker-card";
+
+            var ico = document.createElement("span");
+            ico.className = "pe-picker-icon";
+            ico.textContent = item.icon;
+
+            var metaBox = document.createElement("span");
+            metaBox.className = "pe-picker-meta";
+            var t = document.createElement("span");
+            t.className = "pe-picker-title";
+            t.textContent = item.label;
+            var d = document.createElement("span");
+            d.className = "pe-picker-desc";
+            d.textContent = item.desc;
+
+            metaBox.appendChild(t);
+            metaBox.appendChild(d);
+            btn.appendChild(ico);
+            btn.appendChild(metaBox);
+
+            btn.addEventListener("click", function () {
+              var idx = insertTargetIndex;
+              dom.elementPickerDialog.close();
+              if (mode !== "edit") setMode("edit");
+              insertBlockAt(item.type, idx);
+            });
+
+            grid.appendChild(btn);
+          });
+          sec.appendChild(grid);
+          dom.elementPickerBody.appendChild(sec);
+        });
+      }
+
+      function openElementPicker(atIndex) {
+        insertTargetIndex = typeof atIndex === "number" ? atIndex : state.blocks.length;
+        dom.elementPickerDialog.showModal();
+      }
+
+      /* ======================================================================
+         Standalone HTML Export & JSON Export/Import
+         ====================================================================== */
+      function buildExportBridgeScript() {
+        var lines = [
+          "(function () {",
+          "  if (window.StudyHub || window.Lernhub) return;",
+          "  var state = {};",
+          "  function applyState(st) {",
+          "    state = st && typeof st === 'object' ? st : {};",
+          "    var els = document.querySelectorAll('[data-persist]');",
+          "    for (var i = 0; i < els.length; i++) {",
+          "      var el = els[i]; var k = el.getAttribute('data-persist');",
+          "      if (!Object.prototype.hasOwnProperty.call(state, k)) continue;",
+          "      if (el.tagName === 'DETAILS') el.open = Boolean(state[k]);",
+          "      else if (el.type === 'checkbox') {",
+          "        el.checked = Boolean(state[k]);",
+          "        var lbl = el.closest('.sh-check-item'); if (lbl) lbl.classList.toggle('is-done', el.checked);",
+          "      }",
+          "    }",
+          "  }",
+          "  function saveEl(el) {",
+          "    var k = el && el.getAttribute && el.getAttribute('data-persist'); if (!k) return;",
+          "    var val = el.tagName === 'DETAILS' ? el.open : el.checked;",
+          "    if (el.type === 'checkbox') { var lbl = el.closest('.sh-check-item'); if (lbl) lbl.classList.toggle('is-done', val); }",
+          "    state[k] = val; var patch = {}; patch[k] = val;",
+          "    try { window.parent.postMessage({ channel: 'studyhub', type: 'state:patch', patch: patch }, '*'); } catch (_e) {}",
+          "  }",
+          "  document.addEventListener('change', function (e) { if (e.target && e.target.hasAttribute('data-persist')) saveEl(e.target); });",
+          "  document.addEventListener('toggle', function (e) { if (e.target && e.target.tagName === 'DETAILS') saveEl(e.target); }, true);",
+          "  window.addEventListener('message', function (e) {",
+          "    var msg = e && e.data; if (!msg || (msg.channel !== 'studyhub' && msg.channel !== 'lernhub')) return;",
+          "    if (msg.type === 'init') { if (msg.theme) document.documentElement.setAttribute('data-theme', msg.theme); applyState(msg.state); }",
+          "    else if (msg.type === 'theme' && msg.theme) { document.documentElement.setAttribute('data-theme', msg.theme); }",
+          "  });",
+          "  try { window.parent.postMessage({ channel: 'studyhub', type: 'ready' }, '*'); } catch (_e) {}",
+          "})();"
+        ];
+        return lines.join("\n").replace(/<\/script>/gi, "<\\/script>");
+      }
+
+      function exportStandaloneHtml() {
+        var pageTitle = (state.title || "Neue Seite").trim() || "Neue Seite";
+        var bodyContent = renderBlocksToHtml(state.blocks);
+        var currentTheme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+
+        var css = [
+          ":root{--bg:#eaeae6;--surface:#f4f4f1;--surface-muted:#e2e2dd;--text:#1a1c1e;--text-secondary:#545960;--text-muted:#6e747c;--border:#d3d4ce;--border-strong:#b6b8b0;--accent:#1b6b7a;--accent-soft:rgba(27,107,122,0.1);--ok:#166534;--ok-soft:rgba(22,101,52,0.11);--warn:#9a3412;--warn-soft:rgba(154,52,18,0.11);--danger:#b42318;--danger-soft:rgba(180,35,24,0.11);--font-mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;--radius:10px;}",
+          "[data-theme='dark']{--bg:#141517;--surface:#1f2226;--surface-muted:#26292e;--text:#eceef0;--text-secondary:#a8afb8;--text-muted:#8b939d;--border:#2e3238;--border-strong:#434952;--accent:#5eb8c9;--accent-soft:rgba(94,184,201,0.14);--ok:#4ade80;--ok-soft:rgba(74,222,128,0.14);--warn:#fb923c;--warn-soft:rgba(251,146,60,0.14);--danger:#f07167;--danger-soft:rgba(240,113,103,0.14);}",
+          "*,*::before,*::after{box-sizing:border-box;}",
+          "body{margin:0;padding:24px 18px 56px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:15px;line-height:1.6;background:var(--bg);color:var(--text);}",
+          ".sh-page{max-width:920px;margin:0 auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:26px 28px;display:flex;flex-direction:column;gap:16px;}",
+          ".sh-h1{margin:0;font-size:1.75rem;line-height:1.25;}.sh-h2{margin:4px 0 0;font-size:1.35rem;line-height:1.3;}.sh-h3{margin:4px 0 0;font-size:1.1rem;line-height:1.35;}.sh-align-center{text-align:center;}",
+          ".sh-p{margin:0;white-space:pre-wrap;line-height:1.65;}",
+          "code{padding:1px 5px;border-radius:4px;background:var(--surface-muted);font-family:var(--font-mono);font-size:0.88em;}",
+          ".sh-callout{padding:13px 15px;border-radius:8px;border-left:4px solid var(--accent);background:var(--accent-soft);}",
+          ".sh-callout-ok{border-left-color:var(--ok);background:var(--ok-soft);}.sh-callout-warn{border-left-color:var(--warn);background:var(--warn-soft);}.sh-callout-danger{border-left-color:var(--danger);background:var(--danger-soft);}",
+          ".sh-callout-title{display:block;margin-bottom:4px;font-weight:700;}.sh-callout-body{margin:0;white-space:pre-wrap;}",
+          ".sh-list{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:5px;}",
+          ".sh-checklist{display:flex;flex-direction:column;gap:7px;padding:12px 14px;border:1px solid var(--border);border-radius:8px;background:var(--bg);}",
+          ".sh-check-item{display:flex;align-items:flex-start;gap:9px;cursor:pointer;}.sh-check-item input{margin-top:3px;accent-color:var(--accent);width:16px;height:16px;}.sh-check-item.is-done span{text-decoration:line-through;color:var(--text-muted);}",
+          ".sh-details{padding:11px 14px;border:1px solid var(--border);border-radius:8px;background:var(--bg);}.sh-details summary{font-weight:600;cursor:pointer;}.sh-details[open] summary{margin-bottom:8px;color:var(--accent);}.sh-details-body{white-space:pre-wrap;color:var(--text-secondary);}",
+          ".sh-code-wrap{border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--bg);}.sh-code-head{padding:5px 12px;border-bottom:1px solid var(--border);background:var(--surface-muted);font-family:var(--font-mono);font-size:11.5px;color:var(--text-secondary);}.sh-code-wrap pre{margin:0;padding:12px 14px;font-family:var(--font-mono);font-size:13px;overflow-x:auto;}",
+          ".sh-quote{margin:0;padding:12px 16px;border-left:4px solid var(--border-strong);background:var(--bg);border-radius:0 8px 8px 0;}.sh-quote p{margin:0;font-style:italic;white-space:pre-wrap;}.sh-quote footer{margin-top:6px;font-size:12.5px;color:var(--text-secondary);}",
+          ".sh-table-wrap{width:100%;overflow-x:auto;border:1px solid var(--border);border-radius:8px;}.sh-table{width:100%;border-collapse:collapse;background:var(--bg);}.sh-table th,.sh-table td{padding:9px 12px;border-bottom:1px solid var(--border);border-right:1px solid var(--border);text-align:left;}.sh-table th:last-child,.sh-table td:last-child{border-right:0;}.sh-table tr:last-child td{border-bottom:0;}.sh-table th{background:var(--surface-muted);font-weight:600;}",
+          ".sh-figure{margin:0;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);text-align:center;}.sh-figure img{max-width:100%;height:auto;border-radius:6px;display:block;margin:0 auto;}.sh-figure.is-sm img{max-width:320px;}.sh-figure.is-md img{max-width:580px;}.sh-figure figcaption{margin-top:8px;font-size:13px;color:var(--text-secondary);}",
+          ".sh-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}.sh-col-card{padding:14px;border:1px solid var(--border);border-radius:8px;background:var(--bg);}.sh-col-card h4{margin:0 0 6px;}.sh-col-card p{margin:0;white-space:pre-wrap;color:var(--text-secondary);}",
+          ".sh-link-card{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border:1px solid var(--border);border-radius:8px;background:var(--bg);text-decoration:none;color:var(--text);}.sh-link-card strong{color:var(--accent);}.sh-link-card span{font-size:13px;color:var(--text-secondary);}.sh-link-btn{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;padding:9px 15px;border-radius:6px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600;}[data-theme='dark'] .sh-link-btn{color:#0e1416;}",
+          ".sh-divider{display:flex;align-items:center;gap:10px;color:var(--text-muted);font-size:12px;font-weight:600;}.sh-divider::before,.sh-divider::after{content:'';flex:1;height:1px;background:var(--border);}.sh-divider.is-plain::after{display:none;}",
+          "@media(max-width:640px){.sh-cols{grid-template-columns:1fr;}.sh-page{padding:18px 16px;}}"
+        ].join("\n");
+
+        var htmlDoc = [
+          "<!DOCTYPE html>",
+          "<html lang=\"de\" data-theme=\"" + currentTheme + "\">",
+          "<head>",
+          "  <meta charset=\"UTF-8\">",
+          "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">",
+          "  <title>" + escapeHtml(pageTitle) + "</title>",
+          "  <style>\n" + css + "\n  </style>",
+          "</head>",
+          "<body>",
+          "  <main class=\"sh-page\">",
+          bodyContent,
+          "  </main>",
+          "  <script>\n" + buildExportBridgeScript() + "\n  <" + "/script>",
+          "</body>",
+          "</html>"
+        ].join("\n");
+
+        var slug = pageTitle.toLowerCase().replace(/[^a-z0-9äöüß]+/gi, "-").replace(/^-+|-+$/g, "") || "seite";
+        downloadFile(slug + ".html", htmlDoc, "text/html;charset=utf-8");
+      }
+
+      function downloadFile(filename, content, mimeType) {
+        var blob = new Blob([content], { type: mimeType || "text/plain;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      }
+
+      /* ======================================================================
+         StudyHub Search Highlighting & Stepping
+         ====================================================================== */
+      function clearSearchMarks() {
+        var marks = dom.previewSurface.querySelectorAll("mark.studyhub-hit");
+        for (var i = 0; i < marks.length; i++) {
+          var p = marks[i].parentNode;
+          if (!p) continue;
+          p.replaceChild(document.createTextNode(marks[i].textContent || ""), marks[i]);
+          try { p.normalize(); } catch (_e) {}
+        }
+        var cards = dom.blocksCanvas.querySelectorAll(".pe-block");
+        for (var j = 0; j < cards.length; j++) {
+          cards[j].classList.remove("is-search-hit", "is-search-current");
+        }
+        searchHits = [];
+        currentHitIdx = -1;
+      }
+
+      function postSearchMatches() {
+        if (!isEmbedded) return;
+        try {
+          global.parent.postMessage({
+            channel: "studyhub",
+            type: "search:matches",
+            count: searchHits.length,
+            index: currentHitIdx
+          }, "*");
+        } catch (_e) {}
+      }
+
+      function jumpToSearchHit(idx) {
+        if (!searchHits.length) {
+          currentHitIdx = -1;
+          postSearchMatches();
+          return;
+        }
+        for (var i = 0; i < searchHits.length; i++) {
+          searchHits[i].classList.remove("is-current", "is-search-current");
+        }
+        currentHitIdx = ((idx % searchHits.length) + searchHits.length) % searchHits.length;
+        var target = searchHits[currentHitIdx];
+        if (mode === "preview") {
+          target.classList.add("is-current");
+          var p = target.parentElement;
+          while (p) {
+            if (p.tagName === "DETAILS" && !p.open) p.open = true;
+            p = p.parentElement;
+          }
+        } else {
+          target.classList.add("is-search-current");
+        }
+        try {
+          target.scrollIntoView({ behavior: "smooth", block: "center" });
+        } catch (_e) {
+          target.scrollIntoView(true);
+        }
+        postSearchMatches();
+      }
+
+      function applySearchHighlight(query) {
+        clearSearchMarks();
+        searchQuery = String(query || "");
+        var trimmed = searchQuery.trim();
+        if (!trimmed) {
+          postSearchMatches();
+          return;
+        }
+
+        var tokens = trimmed.split(/\s+/).filter(Boolean).sort(function (a, b) { return b.length - a.length; });
+
+        if (mode === "preview") {
+          var pat = tokens.map(function (t) { return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join("|");
+          if (!pat) {
+            postSearchMatches();
+            return;
+          }
+          var rx = new RegExp("(" + pat + ")", "gi");
+          var nodes = [];
+          var walker = document.createTreeWalker(dom.previewSurface, NodeFilter.SHOW_TEXT, null, false);
+          var n;
+          while ((n = walker.nextNode())) {
+            if (!n.nodeValue || !n.nodeValue.trim()) continue;
+            var el = n.parentElement;
+            var skip = false;
+            while (el && el !== dom.previewSurface) {
+              var tg = el.tagName ? el.tagName.toUpperCase() : "";
+              if (tg === "SCRIPT" || tg === "STYLE") { skip = true; break; }
+              el = el.parentElement;
+            }
+            if (!skip && rx.test(n.nodeValue)) nodes.push(n);
+            rx.lastIndex = 0;
+          }
+          nodes.forEach(function (tn) {
+            var txt = tn.nodeValue;
+            var par = tn.parentNode;
+            if (!par) return;
+            var frag = document.createDocumentFragment();
+            var last = 0;
+            var m;
+            rx.lastIndex = 0;
+            while ((m = rx.exec(txt)) !== null) {
+              if (m.index > last) frag.appendChild(document.createTextNode(txt.slice(last, m.index)));
+              var mk = document.createElement("mark");
+              mk.className = "studyhub-hit";
+              mk.textContent = m[0];
+              frag.appendChild(mk);
+              searchHits.push(mk);
+              last = rx.lastIndex;
+            }
+            if (last < txt.length) frag.appendChild(document.createTextNode(txt.slice(last)));
+            par.replaceChild(frag, tn);
+          });
+        } else {
+          var lowerTokens = tokens.map(function (t) { return t.toLowerCase(); });
+          var cards = dom.blocksCanvas.querySelectorAll(".pe-block");
+          state.blocks.forEach(function (b, idx) {
+            var hay = JSON.stringify(b).toLowerCase();
+            var matchesAll = lowerTokens.every(function (tk) { return hay.indexOf(tk) !== -1; });
+            if (matchesAll && cards[idx]) {
+              cards[idx].classList.add("is-search-hit");
+              searchHits.push(cards[idx]);
+            }
+          });
+        }
+
+        if (searchHits.length) {
+          jumpToSearchHit(0);
+        } else {
+          postSearchMatches();
+        }
+      }
+
+      /* ======================================================================
+         Initialization & Event Wiring
+         ====================================================================== */
+      function applyIncomingInit(incomingState, incomingTheme) {
+        hasInitialized = true;
+        if (incomingTheme) applyTheme(incomingTheme);
+        state = normalizeState(incomingState);
+        dom.pageTitleInput.value = state.title;
+        document.title = state.title;
+        if (mode === "edit") renderEditor();
+        else renderPreview();
+        markSaved();
+        sendSearchIndexNow();
+      }
+
+      function readStandaloneState() {
+        try {
+          var raw = global.localStorage.getItem(standaloneKey);
+          return raw ? JSON.parse(raw) : null;
+        } catch (_e) {
+          return null;
+        }
+      }
+
+      function bindEvents() {
+        dom.pageTitleInput.addEventListener("input", function () {
+          var val = dom.pageTitleInput.value;
+          state.title = val || "Neue Seite";
+          document.title = state.title;
+          scheduleSave(false);
+          suggestTabTitle(val);
+        });
+
+        dom.modeEditBtn.addEventListener("click", function () { setMode("edit"); });
+        dom.modePreviewBtn.addEventListener("click", function () { setMode("preview"); });
+
+        dom.topAddElementBtn.addEventListener("click", function () {
+          openElementPicker(state.blocks.length);
+        });
+        dom.bottomAddElementBtn.addEventListener("click", function () {
+          openElementPicker(state.blocks.length);
+        });
+
+        var quickChips = document.querySelectorAll("[data-quick-type]");
+        for (var i = 0; i < quickChips.length; i++) {
+          (function (chip) {
+            chip.addEventListener("click", function () {
+              if (mode !== "edit") setMode("edit");
+              insertBlockAt(chip.dataset.quickType, state.blocks.length);
+            });
+          })(quickChips[i]);
+        }
+
+        dom.closePickerBtn.addEventListener("click", function () {
+          dom.elementPickerDialog.close();
+        });
+        dom.elementPickerDialog.addEventListener("click", function (e) {
+          if (e.target === dom.elementPickerDialog) dom.elementPickerDialog.close();
+        });
+
+        dom.exportHtmlBtn.addEventListener("click", exportStandaloneHtml);
+
+        dom.exportJsonBtn.addEventListener("click", function () {
+          var payload = {
+            format: "studyhub-page-editor",
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            title: state.title,
+            blocks: state.blocks
+          };
+          var slug = (state.title || "seite").toLowerCase().replace(/[^a-z0-9äöüß]+/gi, "-").replace(/^-+|-+$/g, "") || "seite";
+          downloadFile(slug + ".json", JSON.stringify(payload, null, 2), "application/json;charset=utf-8");
+        });
+
+        dom.importJsonBtn.addEventListener("click", function () {
+          dom.importJsonInput.value = "";
+          dom.importJsonInput.click();
+        });
+        dom.importJsonInput.addEventListener("change", function () {
+          var file = dom.importJsonInput.files && dom.importJsonInput.files[0];
+          if (!file) return;
+          var reader = new FileReader();
+          reader.onload = function () {
+            try {
+              var parsed = JSON.parse(String(reader.result || ""));
+              if (!parsed || parsed.format !== "studyhub-page-editor" || !Array.isArray(parsed.blocks)) {
+                global.alert("Ungültiges Page-Editor-JSON-Format.");
+                return;
+              }
+              state = normalizeState(parsed);
+              dom.pageTitleInput.value = state.title;
+              document.title = state.title;
+              if (mode === "edit") renderEditor();
+              else renderPreview();
+              scheduleSave(true);
+            } catch (_err) {
+              global.alert("Die JSON-Datei konnte nicht gelesen werden.");
+            }
+          };
+          reader.readAsText(file, "UTF-8");
+        });
+
+        dom.clearPageBtn.addEventListener("click", function () {
+          if (!global.confirm("Möchtest du wirklich alle Bausteine dieser Seite löschen und neu beginnen?")) {
+            return;
+          }
+          state = createStarterState();
+          dom.pageTitleInput.value = state.title;
+          document.title = state.title;
+          if (mode === "edit") renderEditor();
+          else renderPreview();
+          scheduleSave(true);
+        });
+
+        global.addEventListener("message", function (event) {
+          var msg = event && event.data;
+          if (!msg || (msg.channel !== "studyhub" && msg.channel !== "lernhub")) return;
+          if (msg.type === "init") {
+            applyIncomingInit(msg.state, msg.theme);
+          } else if (msg.type === "theme" && msg.theme) {
+            applyTheme(msg.theme);
+          } else if (msg.type === "search:highlight") {
+            applySearchHighlight(msg.query);
+          } else if (msg.type === "search:step") {
+            if (searchHits.length) jumpToSearchHit(currentHitIdx + (Number(msg.delta) || 1));
+          }
+        });
+      }
+
+      function boot() {
+        cacheDom();
+        buildElementPicker();
+        bindEvents();
+
+        var prefersDark = global.matchMedia && global.matchMedia("(prefers-color-scheme: dark)").matches;
+        if (isEmbedded) {
+          applyTheme(prefersDark ? "dark" : "light");
+          try {
+            global.parent.postMessage({ channel: "studyhub", type: "ready" }, "*");
+          } catch (_e) {}
+          setTimeout(function () {
+            if (!hasInitialized) {
+              applyIncomingInit(readStandaloneState(), prefersDark ? "dark" : "light");
+            }
+          }, 400);
+        } else {
+          applyIncomingInit(readStandaloneState(), prefersDark ? "dark" : "light");
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", boot);
+      } else {
+        boot();
+      }
+    })(window);
+  </script>
+</body>
+</html>
