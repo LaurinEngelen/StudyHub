@@ -12,9 +12,10 @@ Ein schlankes, komplett unabhängiges HTML/CSS/JS-Framework (ohne externe Biblio
 - [assets/hub.js](assets/hub.js) – Tab-Leiste, Inline-Umbenennung, Drag & Drop, `postMessage`-Bridge
 - [pages/_vorlage.html](pages/_vorlage.html) – Vorlage für neue Lern-HTMLs mit fertiger Theme- & Speicher-Bridge (im Hub unsichtbar)
 - [pages/_mindmap.html](pages/_mindmap.html) – Integrierte lokale Mindmap-Seite (Knoten, Details, Auto-Layout, JSON-Export/Import)
-- [pages/_dokumente.html](pages/_dokumente.html) – Integrierte lokale Dokumentenverwaltung (PDF, Markdown, Bilder, CSV, Text)
+- [pages/_dokumente.html](pages/_dokumente.html) – Integrierte lokale Dokumentenverwaltung (PDF, Rich-Markdown inkl. Mermaid/KaTeX/Alerts, Bilder, CSV, Text)
 - [pages/_plot-vergleich.html](pages/_plot-vergleich.html) – Integrierter lokaler Plot- & Metrik-Vergleich (Ordner-Import, Sortier-Tabelle, Lightbox)
 - [pages/_page-editor.html](pages/_page-editor.html) – Integrierter Baukasten-Seiteneditor (Box-für-Box HTML-Elemente hinzufügen, Vorschau, HTML/JSON-Export)
+- [assets/vendor/](assets/vendor/) – Lokal gebündelte Offline-Bibliotheken (Mermaid & KaTeX inkl. Schriften für den Markdown-Leser)
 - [AGENT_LERNSEITEN.md](AGENT_LERNSEITEN.md) – Verbindliche Anleitung für KI-Agenten zum Erstellen neuer Lernseiten
 - [update-hubs.ps1](update-hubs.ps1) & [StudyHubs-aktualisieren.bat](StudyHubs-aktualisieren.bat) – 1-Klick-Updater für alle Kurs-Kopien
 

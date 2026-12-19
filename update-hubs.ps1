@@ -33,6 +33,14 @@ $FrameworkFiles = @(
     'pages\_page-editor.html'
 )
 
+$VendorRoot = Join-Path $MasterRoot 'assets\vendor'
+if (Test-Path -LiteralPath $VendorRoot -PathType Container) {
+    $VendorFiles = Get-ChildItem -LiteralPath $VendorRoot -Recurse -File | Sort-Object FullName
+    foreach ($vf in $VendorFiles) {
+        $FrameworkFiles += $vf.FullName.Substring($MasterRoot.Length).TrimStart('\', '/')
+    }
+}
+
 Write-Host ""
 Write-Host "=== StudyHub Framework-Update ===" -ForegroundColor Cyan
 Write-Host "Master-Ordner: $MasterRoot"
