@@ -457,6 +457,25 @@
       margin: 0 auto;
     }
 
+    .pptx-slide {
+      margin: 0 0 18px;
+      padding: 18px 20px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background-color: var(--surface);
+    }
+
+    .pptx-slide-num {
+      display: inline-block;
+      margin-bottom: 8px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
     .doc-pre {
       margin: 0;
       padding: 16px;
@@ -971,7 +990,7 @@
     <form id="uploadForm">
       <div class="dialog-body">
         <div class="field">
-          <label for="uploadFileInput">Datei auswählen (PDF, Markdown, Bild, Text, CSV, max. 25 MB) *</label>
+          <label for="uploadFileInput">Datei auswählen (PDF, DOCX, XLSX, PPTX, Markdown, Bild, Text, CSV, max. 25 MB) *</label>
           <input id="uploadFileInput" class="input" type="file" required>
         </div>
         <div class="field">
@@ -1027,6 +1046,7 @@
   <datalist id="categorySuggestions"></datalist>
   <div id="toastEl" class="doc-toast" hidden></div>
 
+  <script src="docs-index.js"></script>
   <script>
     /* studyhub:bridge */
     (function (global) {
@@ -1048,6 +1068,7 @@
       var standaloneKey = "docs::" + (global.location.pathname || "page").toLowerCase();
 
       var docs = [];
+      var hiddenDocIds = [];
       var selectedDocId = null;
       var localFilterQuery = "";
       var selectedCategory = "all";
@@ -1136,11 +1157,14 @@
         var parts = String(filename || "").toLowerCase().split(".");
         var ext = parts.length > 1 ? parts[parts.length - 1] : "";
         if (ext === "pdf") return { type: "pdf", icon: "📕" };
+        if (ext === "docx") return { type: "docx", icon: "📘" };
+        if (ext === "xlsx") return { type: "xlsx", icon: "📗" };
+        if (ext === "pptx") return { type: "pptx", icon: "📙" };
         if (ext === "md" || ext === "markdown") return { type: "markdown", icon: "📑" };
         if (ext === "csv") return { type: "csv", icon: "📊" };
         if (TEXT_EXTENSIONS[ext]) return { type: "text", icon: "📝" };
         if (IMAGE_EXTENSIONS[ext]) return { type: "image", icon: "🖼️" };
-        if (ext === "xlsx" || ext === "xls") return { type: "table", icon: "📊" };
+        if (ext === "xls") return { type: "table", icon: "📊" };
         return { type: "other", icon: "📄" };
       }
 
@@ -1174,6 +1198,9 @@
 
       function buildDownloadUrlForDoc(doc) {
         revokeCurrentObjectUrl();
+        if (doc.src) {
+          return doc.src;
+        }
         if (doc.dataUrl) {
           var blob = dataUrlToBlob(doc.dataUrl, doc.mime);
           currentObjectUrl = URL.createObjectURL(blob);
@@ -1240,7 +1267,8 @@
       }
 
       function persistState() {
-        var payload = { docs: docs };
+        var userDocs = docs.filter(function (d) { return !d.linked || d.edited; });
+        var payload = { docs: userDocs, hiddenIds: hiddenDocIds };
         if (isEmbedded) {
           try {
             global.parent.postMessage({ channel: "studyhub", type: "state:set", state: payload }, "*");
@@ -1968,7 +1996,7 @@
           card.innerHTML =
             '<div class="doc-empty-icon">📚</div>' +
             '<h2>Dokumentenverwaltung</h2>' +
-            '<p>Wähle links ein Dokument aus, lade eine Datei hoch oder ziehe PDFs, Markdown-, Text-, Bild- oder CSV-Dateien direkt hierher.</p>';
+            '<p>Wähle links ein Dokument aus, lade eine Datei hoch oder ziehe PDFs, DOCX-, XLSX-, PPTX-, Markdown-, Text-, Bild- oder CSV-Dateien direkt hierher.</p>';
 
           var uploadCta = document.createElement("button");
           uploadCta.type = "button";
@@ -2041,7 +2069,7 @@
         editBtn.addEventListener("click", function () { openEditDocDialog(doc.id); });
         actions.appendChild(editBtn);
 
-        if (doc.type === "pdf" || doc.type === "image") {
+        if (doc.type === "pdf" || doc.type === "image" || doc.type === "html") {
           var openTabLink = document.createElement("a");
           openTabLink.className = "btn";
           openTabLink.href = blobUrl;
@@ -2065,12 +2093,42 @@
         var body = document.createElement("div");
         body.className = "viewer-body";
 
-        if (doc.type === "pdf") {
+        if (doc.type === "pdf" || doc.type === "html") {
           var frame = document.createElement("iframe");
           frame.className = "doc-pdf-frame";
           frame.title = doc.title || doc.filename;
           frame.src = blobUrl;
           body.appendChild(frame);
+        } else if (doc.type === "docx" || doc.type === "xlsx" || doc.type === "pptx") {
+          var officeWrap = document.createElement("div");
+          officeWrap.className = "doc-text-wrap";
+          var officeArticle = document.createElement("article");
+          officeArticle.className = "markdown-body";
+          if (doc.htmlContent) {
+            officeArticle.innerHTML = doc.htmlContent;
+            officeWrap.appendChild(officeArticle);
+            highlightViewerTextIfNeeded(officeWrap);
+          } else if (doc.dataUrl) {
+            officeArticle.innerHTML = "<p><em>Dokument wird geladen …</em></p>";
+            officeWrap.appendChild(officeArticle);
+            var parserFn = doc.type === "xlsx" ? extractXlsxFromArrayBuffer
+              : doc.type === "pptx" ? extractPptxFromArrayBuffer
+              : extractDocxFromArrayBuffer;
+            dataUrlToBlob(doc.dataUrl, doc.mime).arrayBuffer().then(parserFn).then(function (parsed) {
+              doc.htmlContent = parsed.html;
+              doc.textContent = parsed.text;
+              if (selectedDocId === doc.id) {
+                officeArticle.innerHTML = parsed.html;
+                highlightViewerTextIfNeeded(officeWrap);
+              }
+            }).catch(function () {
+              officeArticle.innerHTML = "<p><em>Vorschau konnte nicht erzeugt werden. Du kannst die Datei oben herunterladen.</em></p>";
+            });
+          } else {
+            officeArticle.innerHTML = "<p><em>Für diese Datei liegt keine Vorschau vor. Du kannst sie oben herunterladen.</em></p>";
+            officeWrap.appendChild(officeArticle);
+          }
+          body.appendChild(officeWrap);
         } else if (doc.type === "markdown") {
           var mdWrap = document.createElement("div");
           mdWrap.className = "doc-text-wrap";
@@ -2177,24 +2235,44 @@
           }
           var meta = detectFileMeta(file.name);
           var isTextDoc = meta.type === "markdown" || meta.type === "csv" || meta.type === "text";
+          var isOffice = meta.type === "docx" || meta.type === "xlsx" || meta.type === "pptx";
           var reader = new FileReader();
 
           reader.onload = function () {
-            var doc = {
+            var officeMime = meta.type === "docx" ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              : meta.type === "xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              : meta.type === "pptx" ? "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+              : "application/octet-stream";
+            var baseDoc = {
               id: "doc_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
               title: (customTitle || "").trim() || file.name,
               category: (customCategory || "").trim() || "Allgemein",
               type: meta.type,
               icon: meta.icon,
               filename: file.name,
-              mime: file.type || "application/octet-stream",
+              mime: file.type || officeMime,
               desc: (customDesc || "").trim(),
               size: file.size || 0,
               textContent: isTextDoc ? String(reader.result || "") : "",
+              htmlContent: "",
               dataUrl: isTextDoc ? "" : String(reader.result || ""),
               uploadedAt: new Date().toISOString()
             };
-            resolve(doc);
+            if (isOffice && typeof file.arrayBuffer === "function") {
+              var parserFn = meta.type === "xlsx" ? extractXlsxFromArrayBuffer
+                : meta.type === "pptx" ? extractPptxFromArrayBuffer
+                : extractDocxFromArrayBuffer;
+              file.arrayBuffer().then(parserFn).then(function (parsed) {
+                baseDoc.htmlContent = parsed.html;
+                baseDoc.textContent = parsed.text;
+                resolve(baseDoc);
+              }).catch(function () {
+                baseDoc.htmlContent = "<p><em>Vorschau konnte nicht erzeugt werden. Du kannst die Datei oben herunterladen.</em></p>";
+                resolve(baseDoc);
+              });
+            } else {
+              resolve(baseDoc);
+            }
           };
           reader.onerror = function () {
             reject(new Error("Datei konnte nicht gelesen werden."));
@@ -2205,6 +2283,398 @@
           } else {
             reader.readAsDataURL(file);
           }
+        });
+      }
+
+      /* Offline DOCX (ZIP + OOXML) Parser ohne externe Bibliotheken */
+      function unzipEntryFromArrayBuffer(buf, targetName) {
+        var view = new DataView(buf);
+        var bytes = new Uint8Array(buf);
+        var eocd = -1;
+        for (var i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+          if (view.getUint32(i, true) === 0x06054b50) {
+            eocd = i;
+            break;
+          }
+        }
+        if (eocd === -1) return Promise.reject(new Error("Kein gültiges ZIP/DOCX-Archiv."));
+        var cdOffset = view.getUint32(eocd + 16, true);
+        var cdEntries = view.getUint16(eocd + 10, true);
+        var dec = new TextDecoder("utf-8");
+        var pos = cdOffset;
+        for (var e = 0; e < cdEntries; e++) {
+          if (view.getUint32(pos, true) !== 0x02014b50) break;
+          var method = view.getUint16(pos + 10, true);
+          var compSize = view.getUint32(pos + 20, true);
+          var nameLen = view.getUint16(pos + 28, true);
+          var extraLen = view.getUint16(pos + 30, true);
+          var commentLen = view.getUint16(pos + 32, true);
+          var localOffset = view.getUint32(pos + 42, true);
+          var name = dec.decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
+          pos += 46 + nameLen + extraLen + commentLen;
+          if (name === targetName) {
+            var lNameLen = view.getUint16(localOffset + 26, true);
+            var lExtraLen = view.getUint16(localOffset + 28, true);
+            var dataStart = localOffset + 30 + lNameLen + lExtraLen;
+            var slice = bytes.subarray(dataStart, dataStart + compSize);
+            if (method === 0) {
+              return Promise.resolve(dec.decode(slice));
+            }
+            if (method === 8 && typeof global.DecompressionStream === "function") {
+              var ds = new global.DecompressionStream("deflate-raw");
+              var stream = new Blob([slice]).stream().pipeThrough(ds);
+              return new Response(stream).text();
+            }
+            return Promise.reject(new Error("Kompressionsmethode nicht unterstützt."));
+          }
+        }
+        return Promise.reject(new Error(targetName + " nicht im DOCX gefunden."));
+      }
+
+      function docxXmlFlagOn(parent, localName) {
+        if (!parent) return false;
+        for (var i = 0; i < parent.childNodes.length; i++) {
+          var n = parent.childNodes[i];
+          if (n.nodeType === 1 && n.localName === localName) {
+            var v = n.getAttribute("w:val") || n.getAttribute("val");
+            return v !== "0" && v !== "false" && v !== "none";
+          }
+        }
+        return false;
+      }
+
+      function docxFindChild(parent, localName) {
+        if (!parent) return null;
+        for (var i = 0; i < parent.childNodes.length; i++) {
+          var n = parent.childNodes[i];
+          if (n.nodeType === 1 && n.localName === localName) return n;
+        }
+        return null;
+      }
+
+      function renderDocxRun(runNode) {
+        var rPr = docxFindChild(runNode, "rPr");
+        var isBold = docxXmlFlagOn(rPr, "b");
+        var isItalic = docxXmlFlagOn(rPr, "i");
+        var isUnderline = docxXmlFlagOn(rPr, "u");
+        var isStrike = docxXmlFlagOn(rPr, "strike");
+        var parts = [];
+        for (var i = 0; i < runNode.childNodes.length; i++) {
+          var c = runNode.childNodes[i];
+          if (c.nodeType !== 1) continue;
+          if (c.localName === "t") parts.push(escapeHtml(c.textContent || ""));
+          else if (c.localName === "tab") parts.push("&emsp;");
+          else if (c.localName === "br" || c.localName === "cr") parts.push("<br>");
+        }
+        var out = parts.join("");
+        if (!out) return "";
+        if (isBold) out = "<strong>" + out + "</strong>";
+        if (isItalic) out = "<em>" + out + "</em>";
+        if (isUnderline) out = "<u>" + out + "</u>";
+        if (isStrike) out = "<del>" + out + "</del>";
+        return out;
+      }
+
+      function renderDocxParagraph(pNode) {
+        var pPr = docxFindChild(pNode, "pPr");
+        var pStyle = docxFindChild(pPr, "pStyle");
+        var styleVal = pStyle ? (pStyle.getAttribute("w:val") || pStyle.getAttribute("val") || "") : "";
+        var isList = Boolean(docxFindChild(pPr, "numPr"));
+
+        var inlineParts = [];
+        for (var i = 0; i < pNode.childNodes.length; i++) {
+          var c = pNode.childNodes[i];
+          if (c.nodeType !== 1) continue;
+          if (c.localName === "r") {
+            inlineParts.push(renderDocxRun(c));
+          } else if (c.localName === "hyperlink") {
+            for (var j = 0; j < c.childNodes.length; j++) {
+              if (c.childNodes[j].nodeType === 1 && c.childNodes[j].localName === "r") {
+                inlineParts.push(renderDocxRun(c.childNodes[j]));
+              }
+            }
+          }
+        }
+        var inner = inlineParts.join("").trim();
+        if (!inner) return null;
+
+        var hMatch = styleVal.match(/^(?:Heading|berschrift|Überschrift)\s*([1-6])$/i);
+        var tag = "p";
+        if (hMatch) tag = "h" + hMatch[1];
+        else if (/^Title$/i.test(styleVal)) tag = "h1";
+        else if (/^Subtitle$/i.test(styleVal)) tag = "h2";
+        else if (isList) tag = "li";
+
+        return { tag: tag, html: "<" + tag + ">" + inner + "</" + tag + ">" };
+      }
+
+      function renderDocxTable(tblNode) {
+        var rowsHtml = [];
+        var rowIdx = 0;
+        for (var i = 0; i < tblNode.childNodes.length; i++) {
+          var tr = tblNode.childNodes[i];
+          if (tr.nodeType !== 1 || tr.localName !== "tr") continue;
+          var cells = [];
+          var cellTag = rowIdx === 0 ? "th" : "td";
+          for (var j = 0; j < tr.childNodes.length; j++) {
+            var tc = tr.childNodes[j];
+            if (tc.nodeType !== 1 || tc.localName !== "tc") continue;
+            var cellParts = [];
+            for (var k = 0; k < tc.childNodes.length; k++) {
+              var ch = tc.childNodes[k];
+              if (ch.nodeType === 1 && ch.localName === "p") {
+                var rp = renderDocxParagraph(ch);
+                if (rp) cellParts.push(rp.html);
+              }
+            }
+            cells.push("<" + cellTag + ">" + cellParts.join("") + "</" + cellTag + ">");
+          }
+          if (cells.length) {
+            rowsHtml.push("<tr>" + cells.join("") + "</tr>");
+            rowIdx++;
+          }
+        }
+        return rowsHtml.length ? '<div class="table-wrap"><table>' + rowsHtml.join("") + "</table></div>" : "";
+      }
+
+      function parseDocxXmlToHtml(xmlText) {
+        var xmlDoc = new DOMParser().parseFromString(xmlText, "application/xml");
+        var body = xmlDoc.getElementsByTagNameNS("*", "body")[0] || xmlDoc.getElementsByTagName("w:body")[0];
+        if (!body) return { html: "<p><em>Leeres DOCX-Dokument.</em></p>", text: "" };
+        var blocks = [];
+        var inList = false;
+        for (var i = 0; i < body.childNodes.length; i++) {
+          var node = body.childNodes[i];
+          if (node.nodeType !== 1) continue;
+          if (node.localName === "p") {
+            var p = renderDocxParagraph(node);
+            if (!p) continue;
+            if (p.tag === "li") {
+              if (!inList) { blocks.push("<ul>"); inList = true; }
+              blocks.push(p.html);
+            } else {
+              if (inList) { blocks.push("</ul>"); inList = false; }
+              blocks.push(p.html);
+            }
+          } else if (node.localName === "tbl") {
+            if (inList) { blocks.push("</ul>"); inList = false; }
+            var tbl = renderDocxTable(node);
+            if (tbl) blocks.push(tbl);
+          }
+        }
+        if (inList) blocks.push("</ul>");
+        var html = blocks.join("\n") || "<p><em>Kein lesbarer Text im DOCX gefunden.</em></p>";
+        var tmp = document.createElement("div");
+        tmp.innerHTML = html;
+        var text = (tmp.textContent || "").replace(/\s+/g, " ").trim();
+        return { html: html, text: text };
+      }
+
+      function extractDocxFromArrayBuffer(buf) {
+        return unzipEntryFromArrayBuffer(buf, "word/document.xml").then(parseDocxXmlToHtml);
+      }
+
+      /* Offline ZIP-Verzeichnis + XLSX & PPTX Parser */
+      function listZipEntriesFromArrayBuffer(buf) {
+        var view = new DataView(buf);
+        var bytes = new Uint8Array(buf);
+        var eocd = -1;
+        for (var i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+          if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+        }
+        if (eocd === -1) return [];
+        var cdOffset = view.getUint32(eocd + 16, true);
+        var cdEntries = view.getUint16(eocd + 10, true);
+        var dec = new TextDecoder("utf-8");
+        var names = [];
+        var pos = cdOffset;
+        for (var e = 0; e < cdEntries; e++) {
+          if (view.getUint32(pos, true) !== 0x02014b50) break;
+          var nameLen = view.getUint16(pos + 28, true);
+          var extraLen = view.getUint16(pos + 30, true);
+          var commentLen = view.getUint16(pos + 32, true);
+          names.push(dec.decode(bytes.subarray(pos + 46, pos + 46 + nameLen)));
+          pos += 46 + nameLen + extraLen + commentLen;
+        }
+        return names;
+      }
+
+      function colLettersToIndex(ref) {
+        var m = String(ref || "").match(/^([A-Z]+)/i);
+        if (!m) return -1;
+        var s = m[1].toUpperCase(), idx = 0;
+        for (var i = 0; i < s.length; i++) idx = idx * 26 + (s.charCodeAt(i) - 64);
+        return idx - 1;
+      }
+
+      function extractXlsxFromArrayBuffer(buf) {
+        var entries = listZipEntriesFromArrayBuffer(buf);
+        var sheetPaths = entries.filter(function (n) { return /^xl\/worksheets\/sheet\d+\.xml$/i.test(n); })
+          .sort(function (a, b) {
+            var na = Number((a.match(/sheet(\d+)/i) || [0, 0])[1]);
+            var nb = Number((b.match(/sheet(\d+)/i) || [0, 0])[1]);
+            return na - nb;
+          });
+        if (!sheetPaths.length) return Promise.reject(new Error("Keine Tabellenblätter gefunden."));
+
+        var wbPromise = unzipEntryFromArrayBuffer(buf, "xl/workbook.xml").catch(function () { return ""; });
+        var ssPromise = unzipEntryFromArrayBuffer(buf, "xl/sharedStrings.xml").catch(function () { return ""; });
+
+        return Promise.all([wbPromise, ssPromise].concat(sheetPaths.map(function (p) {
+          return unzipEntryFromArrayBuffer(buf, p).catch(function () { return ""; });
+        }))).then(function (results) {
+          var wbXml = results[0], ssXml = results[1], sheetXmls = results.slice(2);
+          var sheetNames = [];
+          if (wbXml) {
+            var wbDoc = new DOMParser().parseFromString(wbXml, "application/xml");
+            var sNodes = wbDoc.getElementsByTagNameNS("*", "sheet");
+            for (var i = 0; i < sNodes.length; i++) {
+              sheetNames.push(sNodes[i].getAttribute("name") || ("Blatt " + (i + 1)));
+            }
+          }
+          var sharedStrings = [];
+          if (ssXml) {
+            var ssDoc = new DOMParser().parseFromString(ssXml, "application/xml");
+            var siNodes = ssDoc.getElementsByTagNameNS("*", "si");
+            for (var s = 0; s < siNodes.length; s++) {
+              sharedStrings.push(siNodes[s].textContent || "");
+            }
+          }
+
+          var htmlParts = [], textParts = [];
+          var MAX_ROWS = 400;
+          sheetXmls.forEach(function (xml, idx) {
+            if (!xml) return;
+            var sDoc = new DOMParser().parseFromString(xml, "application/xml");
+            var rowNodes = sDoc.getElementsByTagNameNS("*", "row");
+            var rows = [], maxCols = 0;
+            for (var r = 0; r < rowNodes.length && rows.length < MAX_ROWS; r++) {
+              var cNodes = rowNodes[r].getElementsByTagNameNS("*", "c");
+              var rowArr = [];
+              for (var c = 0; c < cNodes.length; c++) {
+                var cell = cNodes[c];
+                var colIdx = colLettersToIndex(cell.getAttribute("r"));
+                if (colIdx < 0) colIdx = rowArr.length;
+                var type = cell.getAttribute("t") || "";
+                var val = "";
+                if (type === "inlineStr") {
+                  val = cell.textContent || "";
+                } else {
+                  var vNode = docxFindChild(cell, "v");
+                  var rawV = vNode ? (vNode.textContent || "") : "";
+                  if (type === "s") val = sharedStrings[Number(rawV)] || "";
+                  else if (type === "b") val = rawV === "1" ? "WAHR" : "FALSCH";
+                  else val = rawV;
+                }
+                rowArr[colIdx] = val;
+                if (colIdx + 1 > maxCols) maxCols = colIdx + 1;
+              }
+              if (rowArr.some(function (x) { return x !== undefined && x !== ""; })) {
+                rows.push(rowArr);
+              }
+            }
+            var sheetTitle = sheetNames[idx] || ("Tabelle " + (idx + 1));
+            htmlParts.push("<h2>" + escapeHtml(sheetTitle) + "</h2>");
+            if (!rows.length || maxCols === 0) {
+              htmlParts.push("<p><em>Leeres Tabellenblatt.</em></p>");
+              return;
+            }
+            var trs = rows.map(function (rowArr, rIdx) {
+              var tag = rIdx === 0 ? "th" : "td";
+              var tds = [];
+              for (var k = 0; k < maxCols; k++) {
+                var v = rowArr[k] != null ? String(rowArr[k]) : "";
+                if (v) textParts.push(v);
+                tds.push("<" + tag + ">" + escapeHtml(v) + "</" + tag + ">");
+              }
+              return "<tr>" + tds.join("") + "</tr>";
+            });
+            htmlParts.push('<div class="table-wrap"><table>' + trs.join("") + "</table></div>");
+            if (rowNodes.length > MAX_ROWS) {
+              htmlParts.push("<p><em>Zeige die ersten " + MAX_ROWS + " von " + rowNodes.length + " Zeilen. Für alle Zeilen bitte oben herunterladen.</em></p>");
+            }
+          });
+          return {
+            html: htmlParts.join("\n") || "<p><em>Keine Tabellendaten gefunden.</em></p>",
+            text: textParts.join(" ").replace(/\s+/g, " ").trim()
+          };
+        });
+      }
+
+      function extractPptxFromArrayBuffer(buf) {
+        var entries = listZipEntriesFromArrayBuffer(buf);
+        var slidePaths = entries.filter(function (n) { return /^ppt\/slides\/slide\d+\.xml$/i.test(n); })
+          .sort(function (a, b) {
+            var na = Number((a.match(/slide(\d+)/i) || [0, 0])[1]);
+            var nb = Number((b.match(/slide(\d+)/i) || [0, 0])[1]);
+            return na - nb;
+          });
+        if (!slidePaths.length) return Promise.reject(new Error("Keine Folien gefunden."));
+
+        return Promise.all(slidePaths.map(function (p) {
+          return unzipEntryFromArrayBuffer(buf, p).catch(function () { return ""; });
+        })).then(function (slideXmls) {
+          var htmlParts = [], textParts = [];
+          slideXmls.forEach(function (xml, idx) {
+            if (!xml) return;
+            var doc = new DOMParser().parseFromString(xml, "application/xml");
+            var bodyParts = [];
+            var seenTitle = false;
+            var spNodes = doc.getElementsByTagNameNS("*", "sp");
+            for (var s = 0; s < spNodes.length; s++) {
+              var sp = spNodes[s];
+              var ph = sp.getElementsByTagNameNS("*", "ph")[0];
+              var phType = ph ? (ph.getAttribute("type") || "") : "";
+              var isTitle = !seenTitle && (/^(title|ctrTitle)$/i.test(phType));
+              var pNodes = sp.getElementsByTagNameNS("*", "p");
+              var paras = [];
+              for (var p = 0; p < pNodes.length; p++) {
+                var tNodes = pNodes[p].getElementsByTagNameNS("*", "t");
+                var line = "";
+                for (var t = 0; t < tNodes.length; t++) line += tNodes[t].textContent || "";
+                line = line.trim();
+                if (line) {
+                  paras.push(line);
+                  textParts.push(line);
+                }
+              }
+              if (!paras.length) continue;
+              if (isTitle) {
+                seenTitle = true;
+                bodyParts.push("<h3>" + escapeHtml(paras.join(" ")) + "</h3>");
+              } else if (paras.length > 1) {
+                bodyParts.push("<ul>" + paras.map(function (ln) { return "<li>" + escapeHtml(ln) + "</li>"; }).join("") + "</ul>");
+              } else {
+                bodyParts.push("<p>" + escapeHtml(paras[0]) + "</p>");
+              }
+            }
+            var tblNodes = doc.getElementsByTagNameNS("*", "tbl");
+            for (var tb = 0; tb < tblNodes.length; tb++) {
+              var trNodes = tblNodes[tb].getElementsByTagNameNS("*", "tr");
+              var rows = [];
+              for (var r = 0; r < trNodes.length; r++) {
+                var tcNodes = trNodes[r].getElementsByTagNameNS("*", "tc");
+                var tag = r === 0 ? "th" : "td";
+                var tds = [];
+                for (var c = 0; c < tcNodes.length; c++) {
+                  var txt = (tcNodes[c].textContent || "").replace(/\s+/g, " ").trim();
+                  if (txt) textParts.push(txt);
+                  tds.push("<" + tag + ">" + escapeHtml(txt) + "</" + tag + ">");
+                }
+                if (tds.length) rows.push("<tr>" + tds.join("") + "</tr>");
+              }
+              if (rows.length) bodyParts.push('<div class="table-wrap"><table>' + rows.join("") + "</table></div>");
+            }
+            htmlParts.push(
+              '<section class="pptx-slide"><div class="pptx-slide-num">Folie ' + (idx + 1) + "</div>" +
+              (bodyParts.join("\n") || "<p><em>(Nur Grafik / kein Text)</em></p>") +
+              "</section>"
+            );
+          });
+          return {
+            html: htmlParts.join("\n") || "<p><em>Keine Folieninhalte gefunden.</em></p>",
+            text: textParts.join(" ").replace(/\s+/g, " ").trim()
+          };
         });
       }
 
@@ -2293,6 +2763,7 @@
             docs[i].title = title;
             docs[i].category = dom.editDocCategoryInput.value.trim() || "Allgemein";
             docs[i].desc = dom.editDocDescInput.value.trim();
+            docs[i].edited = true;
             break;
           }
         }
@@ -2310,6 +2781,9 @@
         if (!target) return;
         if (!global.confirm("Dokument „" + (target.title || target.filename) + "“ wirklich löschen?")) {
           return;
+        }
+        if (target.linked && hiddenDocIds.indexOf(docId) === -1) {
+          hiddenDocIds.push(docId);
         }
         docs = docs.filter(function (d) { return d.id !== docId; });
         if (selectedDocId === docId) {
@@ -2413,7 +2887,21 @@
 
       function applyIncomingInit(incomingState, theme) {
         if (theme) applyTheme(theme);
-        docs = (incomingState && Array.isArray(incomingState.docs)) ? incomingState.docs.slice() : [];
+        var savedDocs = (incomingState && Array.isArray(incomingState.docs)) ? incomingState.docs.slice() : [];
+        hiddenDocIds = (incomingState && Array.isArray(incomingState.hiddenIds)) ? incomingState.hiddenIds.slice() : [];
+
+        var byId = Object.create(null);
+        for (var i = 0; i < savedDocs.length; i++) {
+          byId[savedDocs[i].id] = true;
+        }
+        var prebuilt = Array.isArray(global.STUDYHUB_DOCS_INDEX) ? global.STUDYHUB_DOCS_INDEX : [];
+        var linkedDocs = [];
+        for (var j = 0; j < prebuilt.length; j++) {
+          var item = prebuilt[j];
+          if (!item || !item.id || byId[item.id] || hiddenDocIds.indexOf(item.id) !== -1) continue;
+          linkedDocs.push(Object.assign({}, item, { linked: true }));
+        }
+        docs = savedDocs.concat(linkedDocs);
         if (!selectedDocId || !docs.some(function (d) { return d.id === selectedDocId; })) {
           selectedDocId = docs.length > 0 ? docs[0].id : null;
         }
@@ -2491,6 +2979,46 @@
       } else {
         boot();
       }
+    })(window);
+
+    /* studyhub:scroll – meldet Scrollstand und Seitenlänge an die Fortschrittsleiste im Hub */
+    (function (global) {
+      "use strict";
+      if (!global.parent || global.parent === global) return;
+      var queued = false;
+      var last = "";
+
+      function report(force) {
+        queued = false;
+        var root = document.scrollingElement || document.documentElement;
+        var vh = root.clientHeight;
+        if (!vh) return;
+        var y = Math.max(0, Math.round(root.scrollTop));
+        var max = Math.max(0, root.scrollHeight - vh);
+        var loaded = document.readyState === "complete";
+        var key = [y, max, vh, loaded].join("|");
+        if (!force && key === last) return;
+        last = key;
+        try {
+          global.parent.postMessage({ channel: "studyhub", type: "scroll:progress", y: y, max: max, vh: vh, loaded: loaded }, "*");
+        } catch (_err) {}
+      }
+
+      function queue() {
+        if (queued) return;
+        queued = true;
+        global.requestAnimationFrame(function () { report(false); });
+      }
+
+      global.addEventListener("scroll", queue, { passive: true });
+      global.addEventListener("resize", queue);
+      global.addEventListener("load", function () { setTimeout(queue, 0); });
+      global.addEventListener("message", function (event) {
+        var msg = event && event.data;
+        if (event.source === global.parent && msg && msg.type === "scroll:request") report(true);
+      });
+      if ("ResizeObserver" in global && document.body) new ResizeObserver(queue).observe(document.body);
+      queue();
     })(window);
   </script>
 </body>

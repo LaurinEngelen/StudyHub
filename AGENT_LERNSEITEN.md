@@ -23,8 +23,11 @@ Jede Lernseite muss zu 100 % offline über `file://` (Doppelklick oder im `<ifra
   - `<script type="module">` (funktioniert über `file://` oft nicht wegen CORS).
   - `fetch()` oder `XMLHttpRequest` auf lokale Dateien.
 - **StudyHub-Bridge einbinden:** Übernimm den gesamten `<script>`-Block mit dem Marker `/* studyhub:bridge */` aus [pages/_vorlage.html](pages/_vorlage.html) unverändert oder erweitere ihn nur kompatibel. Damit funktionieren Light/Dark-Sync und Zustandsspeicherung sowohl in StudyHub als auch standalone beim direkten Öffnen.
+- **Editor-Script einbinden:** Direkt vor dem ersten `<script>` im `<body>` steht `<script src="../assets/studyhub-editor-agent.js"></script>` (in [pages/_vorlage.html](pages/_vorlage.html) schon enthalten). Damit funktionieren Markieren und Bearbeiten im Hub. Fehlt die Datei, läuft die Seite normal weiter. Diagramme, die sich nicht ändern, als fertiges Inline-SVG ins HTML schreiben statt per Script zu zeichnen: Nur dann kann der Nutzer sie selbst bearbeiten.
+- **Agent-Auftrag umsetzen:** Bekommst du einen Auftrag aus „Agent-Auftrag“ im Hub, ändere nur die genannten Stellen und melde je Nummer, was du geändert hast.
 - **Light- & Dark-Mode-Tokens nutzen:** Verwende die CSS-Variablen unter `:root` und `[data-theme="dark"]` aus [pages/_vorlage.html](pages/_vorlage.html), statt feste Farben hart zu codieren.
 - **Standard-Bausteine aus `_vorlage.html` (flexibel einsetzbar):** Für ein einheitliches Erscheinungsbild über alle Kurse hinweg bietet [pages/_vorlage.html](pages/_vorlage.html) fertige Farb-Tokens (`--accent`, `--ok`, `--warn`, `--danger` jeweils mit `-soft`) und CSS-Klassen (`.callout`, `.callout-info`, `.callout-warn`, `.callout-ok`, `.figure-box`, `.figure-caption`, `.controls-grid`, `.slider-row`, `.live-explain`, `details.check-box`, `.table-wrap`). Nutze diese als Standardbasis – **du musst dich aber nicht zu 100 % starr daran halten**, wenn für ein spezielles Thema ein eigenes Layout, ein individuelles interaktives Widget oder eine andere Visualisierung besser geeignet ist (solange Offline-Fähigkeit, Light/Dark-Mode, Zustandsspeicherung und der Überlappungs-Check eingehalten bleiben).
+- **Fortschrittsleiste:** Übernimm auch den Block mit dem Marker `studyhub:scroll` direkt hinter der Bridge aus [pages/_vorlage.html](pages/_vorlage.html). Er meldet den Scrollstand an die Leiste im Hub. Ohne ihn bleibt das Segment der Seite leer. Seiten, die keine Lektion sind, bekommen in [hub.config.js](hub.config.js) `progress: false`.
 - **Zustand konsequent speichern:**
   - Nutze `data-persist="<eindeutiger-key>"` für alle `<input>`-Felder (inkl. Schieberegler und Checkboxen), `<textarea>`, `<select>` und `<details>`.
   - Nutze für komplexere Zustände (z. B. Quiz-Punkte, Lernkarten-Fortschritt, gewählte Filter) `StudyHub.ready(...)`, `StudyHub.get(key, fallback)`, `StudyHub.set(key, value)` und `StudyHub.setAll(obj)`. (Aus Kompatibilitätsgründen funktioniert auch der Alias `Lernhub`.)
@@ -215,7 +218,7 @@ Jede Lernseite muss zu 100 % offline über `file://` (Doppelklick oder im `<ifra
         side.scrollTop += d - side.clientHeight / 2 + a.offsetHeight / 2;
       }
     });
-  }, { rootMargin: "-35% 0px -60% 0px" });
+  }, { root: document, rootMargin: "-35% 0px -60% 0px" });
   Object.keys(map).forEach(function (id) { var sec = document.getElementById(id); if (sec) obs.observe(sec); });
 })();
 ```
@@ -269,6 +272,7 @@ Texte dürfen niemals aus Boxen herausragen, abgeschnitten werden oder andere Te
 - **Großzügiger Innenabstand in der `viewBox`:** Halte links, rechts, oben und unten mindestens **28–44 Einheiten Sicherheitsrand** frei, bevor Achsenbeschriftungen oder Rand-Labels beginnen.
 - **Kurze Labels in der Grafik, lange Texte darunter:** In der Grafik stehen nur kurze Stichwörter oder Zahlen (1–3 Wörter). Längere Erklärungen gehören **immer** in die Bildunterschrift unter dem `<svg>`.
 - **Abstand zu Linien & Kurven:** Platziere Labels nicht direkt auf Kurven oder Achsen, sondern leicht versetzt oder mit einem kleinen abdeckenden Hintergrund-Rechteck (`fill="var(--surface)"`, leichtes `rx="4"`), damit Linien niemals durch Text laufen.
+- **Keine Text-Umrandungen (Halo/Outline):** Verwende auf SVG-`<text>` kein `paint-order: stroke` mit `stroke: var(--bg)` / `var(--surface)` – das erzeugt unschöne helle/dunkle Ränder auf farbigen Flächen.
 - **Koordinaten bei Schiebereglern klemmen:** Wenn ein Label einem beweglichen Punkt folgt, begrenze seine X/Y-Position mit `Math.max(min, Math.min(max, pos))` auf den sicheren Innenbereich der `viewBox` und runde Zahlenwerte immer sauber (`toFixed(1)` / `toFixed(2)`), damit Labels nicht plötzlich riesig werden und über den Rand springen.
 - **SVG-Textumbruch vermeiden oder explizit lösen:** SVG-`<text>` bricht nicht automatisch um. Entweder kurz halten oder gezielt mehrere `<tspan>`-Zeilen mit passendem `dy` und ausreichend Box-Höhe einplanen.
 
@@ -447,3 +451,55 @@ Der Plot-Vergleich erkennt beim Ordner-Import (oder über **📊 Metriken laden*
    }
    ```
    *(Flache Key-Value-Objekte ohne `metrics`-Wrapper werden ebenfalls erkannt.)*
+
+---
+
+## 10. Übungsseiten (Aufgabe, Protokoll, Code)
+
+Eine Übungsseite ist **das Protokoll mit Erklärungen**, keine Zusammenfassung der Erkenntnisse. Wer sie liest, muss die Übung nachvollziehen und jede Codezeile erklären können.
+
+### Vor dem Schreiben
+- Lies vollständig: Aufgabenblatt, README (Protokoll), Code, Konfigurationen und Manifeste.
+- Prüfe mit `git status` und `git log`, ob du den neuesten Stand hast.
+- Führe keine Experimente, Messungen oder Modell-Läufe neu aus, ohne zu fragen.
+
+### Dateiname
+`pages/ueNN-<thema>.html`, Tab-Titel `ÜN · <Thema>`, Eintrag in `hub.config.js`.
+
+### Aufbau, in dieser Reihenfolge
+1. **Worum geht es?** Tabelle: Teil, Aufgabe, Ergebnis. Offene Teile nennen. Kurz erklären, woran man Aufgabe, Ausgabe, Antwort und Erklärung erkennt.
+2. **Aufbau des Systems.** Ein großes SVG-Diagramm mit allen Bausteinen und beschrifteten Pfeilen. Dazu: alle Begriffe aus dem Bild, eine Tabelle (Baustein, Aufgabe, Anzahl, merkt er sich etwas?, Datei) und „Warum ist es so gebaut?“.
+3. **Ein Ablauf durchs System.** Dasselbe Diagramm, ein Regler geht die Schritte einer typischen Anfrage durch.
+4. **Start.** Die Befehle aus dem Protokoll, dazu eine Tabelle: Befehl, was passiert.
+5. **Je Teilaufgabe**, in der Reihenfolge des Aufgabenblatts:
+   Aufgabe (wörtlich) → Befehle und Ausgabe → Antwort aus dem Protokoll → Erklärung.
+6. **Was noch offen ist.** Tabelle: Punkt, warum er zählt, nächster Schritt.
+7. **Selbsttest und Notizfeld.**
+
+### Protokoll übernehmen
+- Aufgaben, Befehle, Ausgaben, Tabellen und Antworten **vollständig und wörtlich**. Möglichst per Skript aus dem README einsetzen, nicht abtippen.
+- Nur Tippfehler korrigieren und das auf der Seite sagen. Zahlen nie ändern.
+- Ist eine Antwort leer, steht dort „Hier steht im Protokoll noch nichts“. Ein Lösungsweg folgt getrennt und gibt sich nicht als Antwort der Studierenden aus.
+- Bewertung getrennt vom Protokoll: was stimmt, was fehlt, welche Fehler in den Ausgaben stecken, auch wenn das README sie nicht nennt.
+- Kennzeichne **nachgerechnet**, **Vermutung** und **nicht gemessen**.
+- Wurde Code nach den Messungen geändert, sage das.
+- Keine Namen, Matrikelnummern, Schlüssel oder Inhalte aus `.env`.
+
+### Code erklären
+- Nur echte Ausschnitte aus den Dateien, Auslassungen mit `…`. Dateiname steht darüber.
+- **Code links, Erklärung rechts** (auf schmalen Bildschirmen untereinander).
+- Kleine Blöcke, höchstens etwa 8 Zeilen. Lange Konfigurationsblöcke dürfen länger sein.
+- Zu jedem Block: Was tut er? Warum? Neue Begriffe sofort erklären.
+- Alle selbst geschriebenen Stellen (TODOs) und die vorgegebenen Dateien, ohne die man den Ablauf nicht versteht.
+
+### Bedienung (ersetzt „Regler wo immer sinnvoll“ aus Abschnitt 5)
+- **Keine Auswahlmenüs** (`<select>`). Vergleiche als Tabelle oder Bild nebeneinander zeigen.
+- **Kaum Klappboxen:** höchstens ein bis zwei, nur für Zusatzwissen. Aufgaben, Ausgaben, Antworten und Erklärungen sind immer sichtbar.
+- Regler nur, wo sich wirklich etwas stufenweise ändert (Schritt, Zeit, Menge), insgesamt etwa 3 bis 6.
+- Feste Messwerte als feste Grafik zeigen, nicht hinter einem Regler verstecken.
+
+### Vor der Abgabe, zusätzlich zu Abschnitt 7
+- Jede Zeile des Protokolls steht auf der Seite (per Skript vergleichen).
+- Jede gezeigte Codezeile steht so in der Datei (per Skript vergleichen).
+- Bildschirmfotos ansehen: hell, dunkel, schmal. Automatische Prüfungen allein reichen nicht.
+- Keine Namen oder Matrikelnummern auf der Seite.

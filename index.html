@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Mein StudyHub</title>
   <link rel="stylesheet" href="assets/hub.css">
+  <link rel="stylesheet" href="assets/hub-progress.css">
+  <link rel="stylesheet" href="assets/hub-editor.css">
 </head>
 <body>
   <header class="hub-header">
@@ -48,6 +50,14 @@
         <button id="hubSearchClearBtn" class="hub-search-clear" type="button" aria-label="Suche leeren" title="Suche leeren" hidden>×</button>
       </div>
 
+      <button id="editModeBtn" class="icon-btn edit-mode-btn" type="button" aria-label="Editiermodus einschalten" aria-pressed="false" title="Editiermodus einschalten">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9"></path>
+          <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+        </svg>
+        <span id="editModeCount" class="edit-mode-count" hidden></span>
+      </button>
+
       <button id="settingsBtn" class="icon-btn" type="button" aria-label="StudyHub-Einstellungen &amp; Sicherung" title="StudyHub-Einstellungen &amp; Sicherung">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="3"></circle>
@@ -73,6 +83,41 @@
       </button>
     </div>
   </header>
+
+  <!-- Editiermodus: Werkzeugleiste (nur sichtbar, wenn eingeschaltet) -->
+  <div id="editorBar" class="editor-bar" role="toolbar" aria-label="Editiermodus" hidden>
+    <div class="editor-tools" role="group" aria-label="Werkzeug">
+      <button type="button" class="editor-tool" data-tool="mark" title="Bereich anklicken oder Rechteck aufziehen und für den KI-Agenten vormerken">Markieren</button>
+      <button type="button" class="editor-tool" data-tool="text" title="Text anklicken und direkt ändern">Text</button>
+      <button type="button" class="editor-tool" data-tool="svg" title="SVG-Grafik anklicken: Texte, Farben, Größe, Position">Diagramm</button>
+      <button type="button" class="editor-tool" data-tool="use" title="Seite normal bedienen, z. B. Klappboxen öffnen">Bedienen</button>
+    </div>
+    <button type="button" id="editorUndoBtn" class="editor-tool" title="Rückgängig (Strg+Z)" aria-label="Rückgängig">↶</button>
+    <button type="button" id="editorRedoBtn" class="editor-tool" title="Wiederholen (Strg+Umschalt+Z)" aria-label="Wiederholen">↷</button>
+    <span id="editorHint" class="editor-hint" aria-live="polite"></span>
+    <button type="button" id="editorSaveBtn" class="btn btn-primary" title="Änderungen direkt in der HTML-Datei speichern">Speichern</button>
+    <button type="button" id="editorDownloadBtn" class="btn" title="Geänderte Seite als HTML-Datei herunterladen">HTML laden</button>
+    <button type="button" id="editorPanelBtn" class="btn" aria-expanded="true" aria-controls="editorPanel">Liste</button>
+  </div>
+
+  <!-- Segmentierte Fortschrittsleiste (ein Segment je Lernseite) -->
+  <section id="progressSlot" class="progress-slot is-expanded" aria-label="Lernfortschritt" hidden>
+    <div class="progress-bar">
+      <div class="progress-details">
+        <div class="progress-total">
+          <span id="progressPercent" class="progress-percent">0 %</span>
+          <span id="progressCount" class="progress-count"></span>
+        </div>
+        <div id="progressCurrent" class="progress-current"></div>
+        <button id="progressGoal" class="progress-goal" type="button" hidden></button>
+        <button id="progressDoneBtn" class="progress-done-btn" type="button">Als fertig markieren</button>
+      </div>
+      <div id="progressSegments" class="progress-segments" role="group" aria-label="Lektionen"></div>
+    </div>
+  </section>
+  <div id="progressTip" class="progress-tip" role="tooltip" hidden></div>
+
+  <aside id="editorPanel" class="editor-panel" aria-label="Vorgemerkte Stellen und Änderungen" hidden></aside>
 
   <!-- Hauptbereich für geladene Tabs -->
   <main id="stage" class="hub-stage">
@@ -151,7 +196,7 @@
       <!-- Option 1: Integrierte Werkzeuge -->
       <section class="dialog-section">
         <h3>1. Integrierte Werkzeuge erstellen</h3>
-        <p class="dialog-section-desc">Erstellt einen neuen lokalen Tab für eine Mindmap, Dokumentenverwaltung, einen Plot-Vergleich oder den Page Editor. Alle Daten bleiben direkt in diesem Hub gespeichert.</p>
+        <p class="dialog-section-desc">Erstellt einen neuen lokalen Tab für eine Mindmap, Dokumentenverwaltung, einen Plot-Vergleich, den Page Editor oder den Abfrage-Trainer &amp; Lernplan. Alle Daten bleiben direkt in diesem Hub gespeichert.</p>
         <div class="tool-tab-grid">
           <button id="addMindmapTabBtn" class="tool-tab-card" type="button">
             <span class="tool-tab-icon" aria-hidden="true">🧠</span>
@@ -179,6 +224,13 @@
             <span class="tool-tab-meta">
               <span class="tool-tab-title">Page Editor</span>
               <span class="tool-tab-desc">Eigene HTML-Seite Box für Box im Baukastenprinzip erstellen</span>
+            </span>
+          </button>
+          <button id="addTrainerTabBtn" class="tool-tab-card" type="button">
+            <span class="tool-tab-icon" aria-hidden="true">🎯</span>
+            <span class="tool-tab-meta">
+              <span class="tool-tab-title">Abfrage-Trainer &amp; Lernplan</span>
+              <span class="tool-tab-desc">Selbstabfrage mit Fragenkatalog &amp; Prüfungs-Lernplan</span>
             </span>
           </button>
         </div>
@@ -238,6 +290,15 @@
       </section>
 
       <section class="dialog-section">
+        <h3>Ansicht</h3>
+        <p class="dialog-section-desc">Lege fest, ob die Fortschrittsleiste oberhalb der Lernseiten eingeblendet wird.</p>
+        <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px;">
+          <input id="settingsShowProgressInput" type="checkbox" checked>
+          <span>Fortschrittsleiste anzeigen</span>
+        </label>
+      </section>
+
+      <section class="dialog-section">
         <h3>Konfiguration &amp; Datensicherung</h3>
         <p class="dialog-section-desc">Sichere alle Lernstände und importierten Seiten als JSON oder lade eine aktualisierte <code>hub.config.js</code> für diesen Kurs-Ordner herunter.</p>
         <div class="btn-row">
@@ -250,7 +311,7 @@
 
       <section class="dialog-section">
         <h3>Zustände zurücksetzen</h3>
-        <p class="dialog-section-desc">Löscht gespeicherte Lernstände (Checklisten, Notizen, Lernkarten-Fortschritt) aller Tabs in diesem Hub. Deine Tabs bleiben erhalten.</p>
+        <p class="dialog-section-desc">Löscht gespeicherte Lernstände (Checklisten, Notizen, Lernkarten-Fortschritt, Fortschrittsleiste, Lernplan) aller Tabs in diesem Hub. Deine Tabs bleiben erhalten.</p>
         <button id="resetAllStatesBtn" class="btn btn-danger" type="button">Alle Seiten-Zustände zurücksetzen</button>
       </section>
     </div>
@@ -263,6 +324,8 @@
   <script src="pages/search-index.js"></script>
   <script src="assets/hub-storage.js"></script>
   <script src="assets/hub-modules.js"></script>
+  <script src="assets/hub-progress.js"></script>
+  <script src="assets/hub-editor.js"></script>
   <script src="assets/hub.js"></script>
 </body>
 </html>

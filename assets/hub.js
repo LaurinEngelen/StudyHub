@@ -27,6 +27,8 @@
   var searchSwitchTimer = null;
   var searchHighlightTimer = null;
   var activeSearchMatches = { count: 0, index: -1 };
+  var progress = null;
+  var Editor = null;
   var prebuiltSearchIndex = global.STUDYHUB_SEARCH_INDEX || {};
 
   var dom = {};
@@ -59,6 +61,7 @@
     dom.addDocsTabBtn = document.getElementById("addDocsTabBtn");
     dom.addPlotCompareTabBtn = document.getElementById("addPlotCompareTabBtn");
     dom.addPageEditorTabBtn = document.getElementById("addPageEditorTabBtn");
+    dom.addTrainerTabBtn = document.getElementById("addTrainerTabBtn");
     dom.importDropzone = document.getElementById("importDropzone");
     dom.importFilesInput = document.getElementById("importFilesInput");
     dom.linkPageFilesBtn = document.getElementById("linkPageFilesBtn");
@@ -73,6 +76,7 @@
     dom.closeSettingsDialogBtn = document.getElementById("closeSettingsDialogBtn");
     dom.settingsHubTitleForm = document.getElementById("settingsHubTitleForm");
     dom.settingsHubTitleInput = document.getElementById("settingsHubTitleInput");
+    dom.settingsShowProgressInput = document.getElementById("settingsShowProgressInput");
     dom.downloadConfigBtn = document.getElementById("downloadConfigBtn");
     dom.exportBackupBtn = document.getElementById("exportBackupBtn");
     dom.importBackupBtn = document.getElementById("importBackupBtn");
@@ -170,6 +174,9 @@
 
   function syncResolvedTabs() {
     resolvedTabs = Storage.resolveTabs(Config, meta);
+    if (progress) {
+      progress.refresh();
+    }
   }
 
   function findTabById(tabId) {
@@ -256,6 +263,9 @@
       theme: getCurrentTheme(),
       onFrameLoad: function (iframe) {
         sendInitToFrame(tab.id, iframe);
+        if (Editor) {
+          Editor.onFrameLoad(tab.id);
+        }
       }
     });
 
@@ -280,6 +290,12 @@
       entry.panel.parentNode.removeChild(entry.panel);
     }
     delete mountedTabs[tabId];
+    if (progress) {
+      progress.onUnmount(tabId);
+    }
+    if (Editor) {
+      Editor.onUnmount(tabId);
+    }
   }
 
   function activateTab(tabId, focusTabButton) {
@@ -294,6 +310,12 @@
       persistMeta();
       updateEmptyState();
       renderTabs();
+      if (progress) {
+        progress.refresh();
+      }
+      if (Editor) {
+        Editor.onActivate(null);
+      }
       return;
     }
 
@@ -314,6 +336,12 @@
     dom.searchEmptyState.hidden = true;
     updateEmptyState();
     renderTabs();
+    if (progress) {
+      progress.onActivate(tab.id);
+    }
+    if (Editor) {
+      Editor.onActivate(tab.id);
+    }
 
     if (searchQuery.trim()) {
       if (wasAlreadyMounted) {
@@ -728,9 +756,11 @@
   }
 
   function renderTabs() {
+    var prevScrollLeft = dom.tabsList.scrollLeft;
     dom.tabsList.textContent = "";
     var visibleTabs = getVisibleTabs();
     var isFiltered = Boolean(searchQuery.trim());
+    var activeItem = null;
 
     visibleTabs.forEach(function (tab, index) {
       var isActive = tab.id === activeTabId;
@@ -862,9 +892,18 @@
       dom.tabsList.appendChild(item);
 
       if (isActive) {
-        item.scrollIntoView({ block: "nearest", inline: "nearest" });
+        activeItem = item;
       }
     });
+
+    dom.tabsList.scrollLeft = prevScrollLeft;
+    if (activeItem) {
+      var listRect = dom.tabsList.getBoundingClientRect();
+      var itemRect = activeItem.getBoundingClientRect();
+      if (itemRect.left < listRect.left || itemRect.right > listRect.right) {
+        activeItem.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+    }
   }
 
   /* ========================================================================
@@ -934,7 +973,11 @@
       if (tab.type === "html-embedded") {
         Storage.deleteEmbeddedHtml(hubKey, tabId);
       }
+      Storage.saveEditorData(hubKey, tabId, null);
       Storage.deletePageState(hubKey, tabId);
+      if (progress) {
+        progress.resetTab(tabId);
+      }
     }
 
     meta.tabOrder = meta.tabOrder.filter(function (id) { return id !== tabId; });
@@ -974,6 +1017,9 @@
       moveTabByOffset(tabId, 1);
     } else if (action === "reset-state") {
       Storage.deletePageState(hubKey, tabId).then(function () {
+        if (progress) {
+          progress.resetTab(tabId);
+        }
         var mounted = mountedTabs[tabId];
         if (mounted && mounted.controller && typeof mounted.controller.reload === "function") {
           mounted.controller.reload();
@@ -1250,6 +1296,11 @@
       baseId: "page-editor",
       baseTitle: "Page Editor",
       src: "pages/_page-editor.html"
+    },
+    trainer: {
+      baseId: "abfrage-trainer",
+      baseTitle: "Abfrage-Trainer & Lernplan",
+      src: "pages/_abfrage-trainer.html"
     }
   };
 
@@ -1328,6 +1379,14 @@
       return;
     }
     var entry = mountedTabs[tabId];
+    if (Editor && typeof msg.type === "string" && msg.type.indexOf("editor:") === 0) {
+      Editor.onMessage(tabId, msg);
+      return;
+    }
+    // Vor dem Merken des Kanals: ältere Seiten sprechen "lernhub", melden den Scrollstand aber über "studyhub"
+    if (progress && progress.onMessage(tabId, msg)) {
+      return;
+    }
     entry.channel = msg.channel;
 
     if (msg.type === "ready") {
@@ -1508,6 +1567,11 @@
         addBuiltInToolTab("pageEditor");
       });
     }
+    if (dom.addTrainerTabBtn) {
+      dom.addTrainerTabBtn.addEventListener("click", function () {
+        addBuiltInToolTab("trainer");
+      });
+    }
 
     dom.importFilesInput.addEventListener("change", function () {
       if (dom.importFilesInput.files && dom.importFilesInput.files.length > 0) {
@@ -1557,6 +1621,9 @@
     // Settings Dialog
     dom.settingsBtn.addEventListener("click", function () {
       dom.settingsHubTitleInput.value = meta.hubTitle || "Mein StudyHub";
+      if (dom.settingsShowProgressInput) {
+        dom.settingsShowProgressInput.checked = meta.showProgressBar !== false;
+      }
       dom.settingsDialog.showModal();
     });
     dom.closeSettingsDialogBtn.addEventListener("click", function () {
@@ -1568,6 +1635,16 @@
         showToast("Hub-Name gespeichert.");
       }
     });
+    if (dom.settingsShowProgressInput) {
+      dom.settingsShowProgressInput.addEventListener("change", function () {
+        meta.showProgressBar = Boolean(dom.settingsShowProgressInput.checked);
+        persistMeta();
+        if (progress) {
+          progress.refresh();
+        }
+        showToast(meta.showProgressBar ? "Fortschrittsleiste aktiviert." : "Fortschrittsleiste deaktiviert.");
+      });
+    }
 
     dom.downloadConfigBtn.addEventListener("click", function () {
       var code = Storage.generateConfigJs(meta.hubTitle, resolvedTabs, Config);
@@ -1599,6 +1676,9 @@
       }).then(function (newMeta) {
         meta = newMeta;
         Object.keys(mountedTabs).forEach(unmountTab);
+        if (progress) {
+          progress.reload();
+        }
         syncResolvedTabs();
         searchIndexByTabId = Object.create(null);
         hydrateSearchIndex();
@@ -1617,6 +1697,9 @@
         return;
       }
       Storage.resetAllStates(hubKey, resolvedTabs).then(function () {
+        if (progress) {
+          progress.resetAll();
+        }
         Object.keys(mountedTabs).forEach(function (id) {
           var entry = mountedTabs[id];
           if (entry && entry.controller && typeof entry.controller.reload === "function") {
@@ -1682,9 +1765,41 @@
 
   function init() {
     cacheDom();
+    if (global.StudyHubEditor) {
+      Editor = global.StudyHubEditor.create({
+        hubKey: hubKey,
+        storage: Storage,
+        modules: Modules,
+        getTabs: function () { return resolvedTabs; },
+        getTab: findTabById,
+        getActiveTabId: function () { return activeTabId; },
+        getEntry: function (tabId) { return mountedTabs[tabId] || null; },
+        getHubTitle: function () { return meta.hubTitle; },
+        activateTab: activateTab,
+        showToast: showToast,
+        download: downloadTextFile
+      });
+    }
     syncResolvedTabs();
     hydrateSearchIndex();
     renderHubTitle();
+    if (global.StudyHubProgress) {
+      progress = global.StudyHubProgress.create({
+        load: function () { return Storage.loadProgress(hubKey); },
+        save: function (data) { Storage.saveProgress(hubKey, data); },
+        isEnabled: function () { return meta.showProgressBar !== false; },
+        getTabs: function () { return resolvedTabs; },
+        getActiveTabId: function () { return activeTabId; },
+        activateTab: function (tabId) {
+          if (searchQuery) {
+            clearSearch();
+          }
+          activateTab(tabId, false);
+        },
+        postToTab: function (tabId, payload) { postToFrame(mountedTabs[tabId], payload); },
+        showToast: showToast
+      });
+    }
     applyTheme(getInitialTheme(), false);
     bindEvents();
 

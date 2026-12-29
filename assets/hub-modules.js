@@ -147,17 +147,89 @@
     return "\n<script>\n" + code + "\n<" + "/script>\n";
   }
 
-  function injectFallbackBridgeIfNeeded(html) {
-    var source = String(html || "");
-    if (source.indexOf("studyhub:bridge") !== -1 || source.indexOf("lernhub:bridge") !== -1) {
-      return source;
-    }
-    var scriptTag = buildFallbackBridgeScript();
+  /** Gleicher Code wie der Block "studyhub:scroll" in pages/_vorlage.html */
+  function buildScrollReporterScript() {
+    return "\n<script>\n" + [
+      "/* studyhub:scroll – meldet Scrollstand und Seitenlänge an die Fortschrittsleiste im Hub */",
+      "(function (global) {",
+      "  \"use strict\";",
+      "  if (!global.parent || global.parent === global) return;",
+      "  var queued = false;",
+      "  var last = \"\";",
+      "",
+      "  function report(force) {",
+      "    queued = false;",
+      "    var root = document.scrollingElement || document.documentElement;",
+      "    var vh = root.clientHeight;",
+      "    if (!vh) return; // Tab ist gerade ausgeblendet",
+      "    var y = Math.max(0, Math.round(root.scrollTop));",
+      "    var max = Math.max(0, root.scrollHeight - vh);",
+      "    var loaded = document.readyState === \"complete\";",
+      "    var key = [y, max, vh, loaded].join(\"|\");",
+      "    if (!force && key === last) return;",
+      "    last = key;",
+      "    try {",
+      "      global.parent.postMessage({ channel: \"studyhub\", type: \"scroll:progress\", y: y, max: max, vh: vh, loaded: loaded }, \"*\");",
+      "    } catch (_err) {}",
+      "  }",
+      "",
+      "  function queue() {",
+      "    if (queued) return;",
+      "    queued = true;",
+      "    global.requestAnimationFrame(function () { report(false); });",
+      "  }",
+      "",
+      "  global.addEventListener(\"scroll\", queue, { passive: true });",
+      "  global.addEventListener(\"resize\", queue);",
+      "  global.addEventListener(\"load\", function () { setTimeout(queue, 0); });",
+      "  global.addEventListener(\"message\", function (event) {",
+      "    var msg = event && event.data;",
+      "    if (event.source === global.parent && msg && msg.type === \"scroll:request\") report(true);",
+      "  });",
+      "  if (\"ResizeObserver\" in global && document.body) new ResizeObserver(queue).observe(document.body);",
+      "  queue();",
+      "})(window);"
+    ].join("\n") + "\n<" + "/script>\n";
+  }
+
+  function insertBeforeBodyEnd(source, scriptTag) {
     var bodyCloseIdx = source.lastIndexOf("</body>");
     if (bodyCloseIdx !== -1) {
       return source.slice(0, bodyCloseIdx) + scriptTag + source.slice(bodyCloseIdx);
     }
     return source + scriptTag;
+  }
+
+  function injectFallbackBridgeIfNeeded(html) {
+    var source = String(html || "");
+    if (source.indexOf("studyhub:scroll") === -1) {
+      source = insertBeforeBodyEnd(source, buildScrollReporterScript());
+    }
+    if (source.indexOf("studyhub:bridge") !== -1 || source.indexOf("lernhub:bridge") !== -1) {
+      return source;
+    }
+    return insertBeforeBodyEnd(source, buildFallbackBridgeScript());
+  }
+
+  /**
+   * Bindet den Editor-Agenten vor dem ersten Script im <body> ein (oder richtet einen
+   * vorhandenen Verweis neu aus). In srcdoc gilt der Pfad des Hubs, deshalb absolute URL.
+   */
+  function injectEditorAgent(html, agentSrc) {
+    var tag = '<script src="' + agentSrc + '"><' + "/script>";
+    var existing = /<script[^>]*src=["'][^"']*studyhub-editor-agent\.js["'][^>]*>\s*<\/script>/i;
+    var source = String(html || "");
+    if (existing.test(source)) {
+      return source.replace(existing, function () { return tag; });
+    }
+    var bodyMatch = /<body\b[^>]*>/i.exec(source);
+    var from = bodyMatch ? bodyMatch.index + bodyMatch[0].length : 0;
+    var rel = source.slice(from).search(/<script\b/i);
+    var pos = rel !== -1 ? from + rel : source.lastIndexOf("</body>");
+    if (pos < 0) {
+      pos = source.length;
+    }
+    return source.slice(0, pos) + tag + "\n  " + source.slice(pos);
   }
 
   function createIframeElement(title) {
@@ -251,7 +323,10 @@
             return;
           }
           if (record && typeof record.html === "string") {
-            iframe.srcdoc = injectFallbackBridgeIfNeeded(record.html);
+            iframe.srcdoc = injectEditorAgent(
+              injectFallbackBridgeIfNeeded(record.html),
+              new URL("assets/studyhub-editor-agent.js", document.baseURI).href
+            );
           } else {
             iframe.srcdoc = [
               "<!DOCTYPE html><html lang='de'><head><meta charset='UTF-8'>",
@@ -302,7 +377,8 @@
   var api = {
     register: register,
     get: get,
-    list: list
+    list: list,
+    injectEditorAgent: injectEditorAgent
   };
 
   global.StudyHubModules = api;

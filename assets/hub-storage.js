@@ -89,6 +89,7 @@
       version: 1,
       hubTitle: (config && config.title) || "Mein StudyHub",
       theme: null,
+      showProgressBar: true,
       activeTabId: null,
       tabOrder: [],
       tabOverrides: {},
@@ -108,6 +109,39 @@
     return hubKey + "::file::" + tabId;
   }
 
+  /* Editor-Modus: Vormerkungen + noch nicht in die Datei geschriebene Änderungen.
+     Eigener Schlüssel, weil "state:set" der Lernseiten den Seiten-Zustand komplett ersetzt. */
+  function editorKey(hubKey, tabId) {
+    return hubKey + "::editor::" + tabId;
+  }
+
+  function loadEditorData(hubKey, tabId) {
+    var raw = null;
+    try {
+      raw = global.localStorage.getItem(editorKey(hubKey, tabId));
+    } catch (_err) {
+      // ignore
+    }
+    var data = safeJsonParse(raw, null) || {};
+    return {
+      marks: Array.isArray(data.marks) ? data.marks : [],
+      edits: Array.isArray(data.edits) ? data.edits : []
+    };
+  }
+
+  function saveEditorData(hubKey, tabId, data) {
+    try {
+      if (data && (data.marks.length || data.edits.length)) {
+        global.localStorage.setItem(editorKey(hubKey, tabId), JSON.stringify(data));
+      } else {
+        global.localStorage.removeItem(editorKey(hubKey, tabId));
+      }
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
   function loadMeta(hubKey, config) {
     var base = getDefaultMeta(config);
     try {
@@ -122,6 +156,7 @@
           ? parsed.hubTitle
           : base.hubTitle,
         theme: parsed.theme === "light" || parsed.theme === "dark" ? parsed.theme : null,
+        showProgressBar: parsed.showProgressBar !== false,
         activeTabId: typeof parsed.activeTabId === "string" ? parsed.activeTabId : null,
         tabOrder: Array.isArray(parsed.tabOrder) ? parsed.tabOrder.slice() : [],
         tabOverrides: parsed.tabOverrides && typeof parsed.tabOverrides === "object"
@@ -137,6 +172,35 @@
   function saveMeta(hubKey, meta) {
     try {
       global.localStorage.setItem(metaKey(hubKey), JSON.stringify(meta));
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  /* Fortschrittsleiste: Lesestand, "Fertig" und veröffentlichter Lernplan */
+  function progressKey(hubKey) {
+    return hubKey + "::progress";
+  }
+
+  function loadProgress(hubKey) {
+    var parsed = null;
+    try {
+      parsed = safeJsonParse(global.localStorage.getItem(progressKey(hubKey)), null);
+    } catch (_err) {
+      // ignore localStorage access issues
+    }
+    var valid = parsed && typeof parsed === "object";
+    return {
+      version: 1,
+      lessons: valid && parsed.lessons && typeof parsed.lessons === "object" ? parsed.lessons : {},
+      schedule: valid && parsed.schedule && Array.isArray(parsed.schedule.days) ? parsed.schedule : null
+    };
+  }
+
+  function saveProgress(hubKey, progress) {
+    try {
+      global.localStorage.setItem(progressKey(hubKey), JSON.stringify(progress));
       return true;
     } catch (_err) {
       return false;
@@ -239,7 +303,23 @@
     return null;
   }
 
-  function loadPageState(hubKey, tabId) {
+  var stateQueues = Object.create(null);
+
+  function enqueueStateOp(hubKey, tabId, fn) {
+    var qk = pageKey(hubKey, tabId);
+    var prev = stateQueues[qk];
+    var run = prev ? prev.then(fn) : Promise.resolve().then(fn);
+    var tail = run.then(function () {}, function () {});
+    stateQueues[qk] = tail;
+    tail.then(function () {
+      if (stateQueues[qk] === tail) {
+        delete stateQueues[qk];
+      }
+    });
+    return run;
+  }
+
+  function loadPageStateRaw(hubKey, tabId) {
     var syncState = loadPageStateSync(hubKey, tabId);
     if (syncState !== null) {
       return Promise.resolve(syncState);
@@ -253,7 +333,16 @@
       });
   }
 
-  function savePageState(hubKey, tabId, state) {
+  function loadPageState(hubKey, tabId) {
+    if (stateQueues[pageKey(hubKey, tabId)]) {
+      return enqueueStateOp(hubKey, tabId, function () {
+        return loadPageStateRaw(hubKey, tabId);
+      });
+    }
+    return loadPageStateRaw(hubKey, tabId);
+  }
+
+  function savePageStateRaw(hubKey, tabId, state) {
     var cleanState = state && typeof state === "object" && !Array.isArray(state) ? state : {};
     var key = pageKey(hubKey, tabId);
     var serialized = "";
@@ -299,19 +388,31 @@
     }
   }
 
+  function savePageState(hubKey, tabId, state) {
+    var snapshot = state && typeof state === "object" && !Array.isArray(state)
+      ? Object.assign({}, state)
+      : {};
+    return enqueueStateOp(hubKey, tabId, function () {
+      return savePageStateRaw(hubKey, tabId, snapshot);
+    });
+  }
+
   function patchPageState(hubKey, tabId, patch) {
     if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
       return loadPageState(hubKey, tabId);
     }
-    return loadPageState(hubKey, tabId).then(function (current) {
-      var next = Object.assign({}, current, patch);
-      return savePageState(hubKey, tabId, next).then(function () {
-        return next;
+    var patchCopy = Object.assign({}, patch);
+    return enqueueStateOp(hubKey, tabId, function () {
+      return loadPageStateRaw(hubKey, tabId).then(function (current) {
+        var next = Object.assign({}, current, patchCopy);
+        return savePageStateRaw(hubKey, tabId, next).then(function () {
+          return next;
+        });
       });
     });
   }
 
-  function deletePageState(hubKey, tabId) {
+  function deletePageStateRaw(hubKey, tabId) {
     var key = pageKey(hubKey, tabId);
     try {
       global.localStorage.removeItem(key);
@@ -320,6 +421,12 @@
     }
     return idbDelete(STORE_STATES, key).catch(function () {
       return false;
+    });
+  }
+
+  function deletePageState(hubKey, tabId) {
+    return enqueueStateOp(hubKey, tabId, function () {
+      return deletePageStateRaw(hubKey, tabId);
     });
   }
 
@@ -555,8 +662,13 @@
     var resolved = resolveTabs(config, meta);
     var states = {};
     var embeddedFiles = {};
+    var editor = {};
 
     var tasks = resolved.map(function (tab) {
+      var editorData = loadEditorData(hubKey, tab.id);
+      if (editorData.marks.length || editorData.edits.length) {
+        editor[tab.id] = editorData;
+      }
       var statePromise = loadPageState(hubKey, tab.id).then(function (st) {
         if (st && Object.keys(st).length > 0) {
           states[tab.id] = st;
@@ -582,8 +694,10 @@
         exportedAt: new Date().toISOString(),
         hubKey: hubKey,
         meta: meta,
+        progress: loadProgress(hubKey),
         states: states,
-        embeddedFiles: embeddedFiles
+        embeddedFiles: embeddedFiles,
+        editor: editor
       };
     });
   }
@@ -594,6 +708,9 @@
     }
     var incomingMeta = Object.assign(getDefaultMeta(config), data.meta);
     saveMeta(hubKey, incomingMeta);
+    if (data.progress && typeof data.progress === "object") {
+      saveProgress(hubKey, data.progress);
+    }
 
     var ops = [];
     if (data.states && typeof data.states === "object") {
@@ -607,6 +724,15 @@
         if (fileObj && typeof fileObj.html === "string") {
           ops.push(saveEmbeddedHtml(hubKey, tabId, fileObj.html, fileObj.fileName));
         }
+      });
+    }
+    if (data.editor && typeof data.editor === "object") {
+      Object.keys(data.editor).forEach(function (tabId) {
+        var ed = data.editor[tabId] || {};
+        saveEditorData(hubKey, tabId, {
+          marks: Array.isArray(ed.marks) ? ed.marks : [],
+          edits: Array.isArray(ed.edits) ? ed.edits : []
+        });
       });
     }
     return Promise.all(ops).then(function () {
@@ -627,12 +753,16 @@
         return tab.type === "html-file" && tab.src;
       })
       .map(function (tab) {
-        return {
+        var out = {
           id: tab.id,
           title: tab.title,
           type: "html-file",
           src: tab.src
         };
+        if (tab.progress === false) {
+          out.progress = false;
+        }
+        return out;
       });
 
     var exportObj = {
@@ -689,10 +819,44 @@
     });
   }
 
+  function editorHandleKey(hubKey, slot) {
+    return hubKey + "::fsHandle::" + slot;
+  }
+
+  function saveEditorHandle(hubKey, slot, handle) {
+    var key = editorHandleKey(hubKey, slot);
+    return idbPut(STORE_STATES, {
+      key: key,
+      handle: handle,
+      updatedAt: Date.now()
+    }).catch(function () {
+      return false;
+    });
+  }
+
+  function loadEditorHandle(hubKey, slot) {
+    var key = editorHandleKey(hubKey, slot);
+    return idbGet(STORE_STATES, key)
+      .then(function (record) {
+        return record && record.handle ? record.handle : null;
+      })
+      .catch(function () {
+        return null;
+      });
+  }
+
+  function deleteEditorHandle(hubKey, slot) {
+    return idbDelete(STORE_STATES, editorHandleKey(hubKey, slot)).catch(function () {
+      return false;
+    });
+  }
+
   var api = {
     computeHubKey: computeHubKey,
     loadMeta: loadMeta,
     saveMeta: saveMeta,
+    loadProgress: loadProgress,
+    saveProgress: saveProgress,
     loadPageStateSync: loadPageStateSync,
     loadPageState: loadPageState,
     savePageState: savePageState,
@@ -710,7 +874,12 @@
     resetAllStates: resetAllStates,
     generateConfigJs: generateConfigJs,
     loadSearchCache: loadSearchCache,
-    saveSearchCache: saveSearchCache
+    saveSearchCache: saveSearchCache,
+    loadEditorData: loadEditorData,
+    saveEditorData: saveEditorData,
+    saveEditorHandle: saveEditorHandle,
+    loadEditorHandle: loadEditorHandle,
+    deleteEditorHandle: deleteEditorHandle
   };
 
   global.StudyHubStorage = api;

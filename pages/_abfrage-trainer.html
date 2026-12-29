@@ -1,0 +1,2205 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lernzentrale: Abfrage-Trainer &amp; Lernplan</title>
+  <style>
+    :root {
+      --bg: #eaeae6;
+      --surface: #f4f4f1;
+      --surface-muted: #e2e2dd;
+      --text: #1a1c1e;
+      --text-secondary: #545960;
+      --border: #d3d4ce;
+      --accent: #1b6b7a;
+      --accent-soft: rgba(27, 107, 122, 0.1);
+      --on-accent: #ffffff;
+      --learn: #1b6b7a;            /* Lerneinheit */
+      --quiz: #8a5a00;             /* Abfrage-Einheit */
+      --rest: #9a9d9f;             /* Puffer */
+      --ok: #166534;
+      --ok-soft: rgba(22, 101, 52, 0.13);
+      --warn: #9a3412;
+      --warn-soft: rgba(154, 52, 18, 0.12);
+      --danger: #b42318;
+      --danger-soft: rgba(180, 35, 24, 0.13);
+      --shadow: 0 10px 30px rgba(20, 24, 28, 0.14);
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --radius: 10px;
+      --content-max: 1200px;
+    }
+    [data-theme="dark"] {
+      --bg: #141517;
+      --surface: #1f2226;
+      --surface-muted: #2a2e34;
+      --text: #eceef0;
+      --text-secondary: #a8afb8;
+      --border: #343940;
+      --accent: #5eb8c9;
+      --accent-soft: rgba(94, 184, 201, 0.14);
+      --on-accent: #0e1416;
+      --learn: #3d9db0;
+      --quiz: #c98a3a;
+      --rest: #6d747c;
+      --ok: #4ade80;
+      --ok-soft: rgba(74, 222, 128, 0.14);
+      --warn: #fb923c;
+      --warn-soft: rgba(251, 146, 60, 0.15);
+      --danger: #f58a81;
+      --danger-soft: rgba(240, 113, 103, 0.17);
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    /* ---------- Grundlagen ---------- */
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { color-scheme: light; }
+    html[data-theme="dark"] { color-scheme: dark; }
+    body {
+      margin: 0;
+      padding: 16px 20px 40px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      background-color: var(--bg);
+      color: var(--text);
+    }
+    h1, h2, h3, p, ol, ul, dl, dd, fieldset { margin: 0; }
+    fieldset { padding: 0; border: 0; min-width: 0; }
+    legend { padding: 0; }
+    h1, h2, h3 { line-height: 1.25; }
+    h2 { font-size: 1.15rem; }
+    h3 { font-size: 0.95rem; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .app { max-width: var(--content-max); margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    @media (min-width: 1600px) { :root { --content-max: 1400px; } }
+    .ico { width: 1.15em; height: 1.15em; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .muted { color: var(--text-secondary); }
+    .small-text { font-size: 13px; color: var(--text-secondary); }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .panel { background-color: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; min-width: 0; }
+
+    button, .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      min-height: 38px; padding: 7px 14px; min-width: 0;
+      border: 1px solid var(--border); border-radius: 8px;
+      background-color: var(--surface); color: var(--text);
+      font: inherit; font-size: 14px; font-weight: 550; line-height: 1.3; text-decoration: none; cursor: pointer;
+      transition: background-color 0.12s, border-color 0.12s;
+    }
+    button:hover:not(:disabled), .btn:hover { border-color: var(--accent); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .primary { background-color: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+    .primary:hover:not(:disabled) { filter: brightness(1.08); }
+    .ghost { background: none; border-color: transparent; color: var(--text-secondary); }
+    .ghost:hover:not(:disabled) { color: var(--text); background-color: var(--surface-muted); border-color: transparent; }
+    .sm { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+    .icon-only { width: 36px; min-height: 36px; padding: 0; flex: 0 0 auto; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .spread { justify-content: space-between; }
+    kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; background-color: var(--bg); color: var(--text-secondary); font: 600 11.5px/18px var(--font-mono); text-align: center; }
+
+    /* ---------- Command Center ---------- */
+    .dash { display: grid; grid-template-columns: minmax(210px, auto) minmax(0, 1fr) minmax(250px, 330px); gap: 16px 22px; align-items: center; padding: 14px 16px; }
+    .dash-main { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .dash-main h1 { font-size: 1.15rem; }
+    .dash-main div { min-width: 0; }
+    .ring { position: relative; flex: 0 0 auto; width: 84px; height: 84px; }
+    .ring svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+    .ring circle { fill: none; stroke-width: 9; }
+    .ring .track { stroke: var(--surface-muted); }
+    .ring .value { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset 0.5s ease; }
+    .ring strong { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.25rem; }
+    .ring.big { width: 128px; height: 128px; }
+    .ring.big strong { font-size: 1.9rem; }
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .kpi { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 1px; min-height: 74px; padding: 6px 14px; border: 0; border-left: 1px solid var(--border); border-radius: 0; background: none; text-align: left; font-weight: 400; line-height: 1.35; }
+    button.kpi:hover:not(:disabled) { background-color: var(--accent-soft); }
+    .kpi-label { font-size: 13px; color: var(--text-secondary); }
+    .kpi-value { font-size: 1.4rem; font-weight: 650; line-height: 1.2; }
+    .kpi-sub { font-size: 12.5px; color: var(--text-secondary); overflow-wrap: anywhere; }
+    .dots { display: flex; gap: 4px; margin-top: 5px; }
+    .dots i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--border); }
+    .dots i.on { background-color: var(--accent); border-color: var(--accent); }
+    .cta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; min-width: 0; }
+    .cta .primary { grid-column: 1 / -1; min-height: 54px; justify-content: flex-start; padding: 8px 14px; text-align: left; font-size: 15px; }
+    .cta .primary .ico { width: 22px; height: 22px; }
+    .cta .primary span { min-width: 0; }
+    .cta .primary small { display: block; font-size: 12.5px; font-weight: 450; overflow-wrap: anywhere; }
+    .cta .sm { padding: 5px 6px; }
+
+    /* ---------- Ansichten ---------- */
+    .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); }
+    .tab { min-height: 42px; padding: 8px 14px; border: 0; border-bottom: 3px solid transparent; border-radius: 6px 6px 0 0; margin-bottom: -1px; background: none; color: var(--text-secondary); }
+    .tab:hover:not(:disabled) { color: var(--text); background-color: var(--surface-muted); }
+    .tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 650; }
+    .tab .count { padding: 0 7px; border-radius: 999px; background-color: var(--accent); color: var(--on-accent); font-size: 12px; line-height: 18px; }
+    .view:focus { outline: none; }
+    .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pick { position: relative; display: inline-flex; min-width: 0; cursor: pointer; }
+    .pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .pick > span { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-width: 0; min-height: 36px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background-color: var(--bg); color: var(--text-secondary); font-size: 13.5px; line-height: 1.3; }
+    .pick:hover > span { border-color: var(--accent); }
+    .pick input:checked + span { border-color: var(--accent); background-color: var(--accent-soft); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--accent); }
+    .pick input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .pick input:disabled + span { opacity: 0.45; }
+
+    /* ---------- Planen ---------- */
+    .plan { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .plan.with-settings { grid-template-columns: 264px minmax(0, 1fr); align-items: start; }
+    .settings { display: flex; flex-direction: column; gap: 16px; }
+    .field-title { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 13.5px; font-weight: 600; }
+    .field-title output { color: var(--accent); }
+    input[type="date"], input[type="text"], textarea { width: 100%; min-width: 0; padding: 8px 11px; border: 1px solid var(--border); border-radius: 8px; background-color: var(--bg); color: var(--text); font: inherit; }
+    input[type="range"] { width: 100%; margin: 4px 0; accent-color: var(--accent); }
+    input[type="checkbox"] { accent-color: var(--accent); }
+    .wds { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+    .wds .pick > span { padding: 6px 0; }
+    .ticks { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); }
+    .check { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; cursor: pointer; }
+    .check input { flex: 0 0 auto; width: 16px; height: 16px; margin: 2px 0 0; }
+    .plan-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .alert { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-radius: 8px; background-color: var(--warn-soft); font-size: 14px; }
+    .alert.info { background-color: var(--accent-soft); }
+    .alert > p { flex: 1 1 260px; min-width: 0; }
+    .late-list { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; }
+    .weeks { display: flex; gap: 6px; overflow-x: auto; padding: 3px; scrollbar-width: thin; }
+    .week { flex: 1 0 92px; max-width: 190px; flex-direction: column; align-items: stretch; gap: 5px; padding: 7px 9px 6px; font-size: 12.5px; font-weight: 500; }
+    .week[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background-color: var(--accent-soft); }
+    .week-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; height: 34px; border-bottom: 1px solid var(--border); }
+    .week-bars span { display: flex; flex-direction: column; justify-content: flex-end; gap: 1px; height: 100%; }
+    .week-bars i { display: block; border-radius: 2px 2px 0 0; }
+    .week-bars .is-done i { opacity: 0.4; }
+    .week-bars .exam { background-color: var(--danger-soft); border-top: 3px solid var(--danger); }
+    .week-label { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; }
+    .c-learn { background-color: var(--learn); }
+    .c-quiz { background-color: var(--quiz); }
+    .c-rest { background-color: var(--rest); }
+    .board { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+    .day { display: flex; flex-direction: column; gap: 7px; min-width: 0; min-height: 190px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background-color: var(--surface); }
+    .day.is-off { background-color: transparent; border-style: dashed; }
+    .day.is-past { background-color: transparent; }
+    .day.is-today { border-color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+    .day.is-exam { border-color: var(--danger); background-color: var(--danger-soft); }
+    .day.is-drop { outline: 2px solid var(--accent); outline-offset: -1px; background-color: var(--accent-soft); }
+    .day-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; font-size: 13px; }
+    .day-head strong { font-size: 14px; }
+    .load { display: flex; flex-direction: column; gap: 3px; }
+    .load-bar { position: relative; display: flex; gap: 2px; height: 8px; border-radius: 4px; background-color: var(--surface-muted); }
+    .load-bar i { display: block; height: 100%; border-radius: 4px; }
+    .load-bar b { position: absolute; top: -2px; bottom: -2px; width: 2px; background-color: var(--text); }
+    .load-text { font-size: 12px; color: var(--text-secondary); }
+    .load-text.over { color: var(--warn); font-weight: 650; }
+    .unit { display: flex; align-items: flex-start; gap: 6px; padding: 7px 7px 7px 6px; border-left: 4px solid var(--learn); border-radius: 6px; background-color: var(--bg); touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; }
+    .unit.k-abfragen { border-left-color: var(--quiz); }
+    .unit.k-wiederholen { border-left-color: var(--rest); }
+    .unit input { width: 17px; height: 17px; margin: 2px 0 0; flex: 0 0 auto; cursor: pointer; }
+    .unit button { flex: 1 1 auto; display: block; min-height: 0; padding: 0; border: 0; background: none; text-align: left; font-size: 13.5px; line-height: 1.3; cursor: inherit; overflow-wrap: anywhere; }
+    .unit small { display: block; font-size: 12px; font-weight: 400; color: var(--text-secondary); }
+    .unit.is-done button strong { color: var(--text-secondary); text-decoration: line-through; }
+    .unit.is-late { box-shadow: 0 0 0 1px var(--danger); }
+    .alert .unit { max-width: 100%; background-color: var(--surface); }
+    .ghost-card { position: fixed; z-index: 90; pointer-events: none; width: 150px; box-shadow: var(--shadow); transform: rotate(-2deg); }
+    body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--text-secondary); }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { width: 11px; height: 11px; border-radius: 3px; }
+    .empty { display: grid; justify-items: center; gap: 10px; padding: 44px 16px; text-align: center; }
+    .empty p { max-width: 46ch; color: var(--text-secondary); }
+
+    /* ---------- Abfrage erstellen ---------- */
+    .builder { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; align-items: start; }
+    .steps { display: flex; flex-direction: column; gap: 18px; }
+    .steps h2 { font-size: 1rem; }
+    .step-head { margin-bottom: 8px; }
+    .topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }
+    .topics .pick > span { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 8px; align-content: space-between; justify-content: stretch; min-height: 58px; padding: 8px 10px; text-align: left; }
+    .topics b { color: var(--text); }
+    .topics em { font-style: normal; font-weight: 450; overflow-wrap: break-word; hyphens: auto; }
+    .meter { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 450; color: var(--text-secondary); }
+    .topics .meter { grid-column: 1 / -1; }
+    .meter i { flex: 1 1 auto; height: 5px; border-radius: 3px; background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 0 / var(--v, 0%) 100%, var(--surface-muted); }
+    .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .modes .pick > span { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px; padding: 10px 12px; text-align: left; }
+    .modes b { color: var(--text); font-size: 14.5px; }
+    .modes small { font-size: 12.5px; font-weight: 400; color: var(--text-secondary); }
+    .launch { position: sticky; top: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .launch-num { font-size: 2.6rem; font-weight: 680; line-height: 1; }
+    .launch .primary { min-height: 52px; font-size: 16px; }
+    .launch ul { padding: 0; list-style: none; font-size: 13.5px; color: var(--text-secondary); }
+    .launch li + li { margin-top: 3px; }
+
+    /* ---------- Aktive Session ---------- */
+    body.focus { padding-top: 14px; }
+    body.focus #dash, body.focus #tabs { display: none; }
+    .stage { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .stage-top { display: flex; align-items: center; gap: 10px; }
+    .stage-top p { flex: 1 1 auto; min-width: 0; font-size: 14px; color: var(--text-secondary); overflow-wrap: anywhere; }
+    .stage-top strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .segs { display: flex; gap: 3px; height: 7px; }
+    .segs i { flex: 1 1 0; min-width: 0; border-radius: 4px; background-color: var(--surface-muted); }
+    .segs .now { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent); }
+    .segs .given { background-color: var(--accent); }
+    .segs .ok { background-color: var(--ok); }
+    .segs .unsure { background-color: var(--warn); }
+    .segs .wrong { background-color: var(--danger); }
+    .qcard { display: flex; flex-direction: column; gap: 18px; min-height: 380px; padding: 26px 30px; border: 1px solid var(--border); border-radius: 14px; background-color: var(--surface); box-shadow: 0 2px 8px rgba(20, 24, 28, 0.07); }
+    .qcard.in { animation: cardIn 0.22s ease-out; }
+    .qcard.flip { animation: cardFlip 0.38s ease-out; }
+    @keyframes cardIn { from { opacity: 0; transform: translateX(26px); } }
+    @keyframes cardFlip { from { opacity: 0.2; transform: perspective(1200px) rotateY(80deg); } }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+    .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; background-color: var(--surface-muted); color: var(--text-secondary); font-size: 12.5px; font-weight: 550; line-height: 1.45; }
+    .badge.r-kern { background-color: var(--accent-soft); color: var(--accent); }
+    .question { font-size: 1.35rem; font-weight: 620; line-height: 1.4; overflow-wrap: anywhere; text-wrap: pretty; }
+    .question:focus { outline: none; }
+    .options { display: grid; gap: 9px; }
+    .options.two { grid-template-columns: 1fr 1fr; }
+    .option { justify-content: flex-start; min-height: 50px; padding: 11px 14px; gap: 12px; background-color: var(--bg); text-align: left; font-size: 15px; font-weight: 450; overflow-wrap: anywhere; }
+    .option span { flex: 1 1 auto; min-width: 0; }
+    .option:disabled { opacity: 1; cursor: default; color: var(--text-secondary); }
+    .option.is-picked { border-color: var(--accent); background-color: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+    .option.is-right { border-color: var(--ok); background-color: var(--ok-soft); color: var(--text); font-weight: 600; }
+    .option.is-wrong { border-color: var(--danger); background-color: var(--danger-soft); color: var(--text); }
+    .cloze input { font-size: 1.15rem; padding: 12px 14px; }
+    .note-label { display: block; margin-bottom: 6px; font-size: 13.5px; color: var(--text-secondary); }
+    textarea { resize: vertical; min-height: 88px; }
+    .feedback { padding: 13px 15px; border-radius: 9px; background-color: var(--accent-soft); }
+    .feedback strong { display: flex; align-items: center; gap: 7px; }
+    .feedback p { margin-top: 3px; }
+    .fb-ok { background-color: var(--ok-soft); } .fb-ok strong { color: var(--ok); }
+    .fb-unsure { background-color: var(--warn-soft); } .fb-unsure strong { color: var(--warn); }
+    .fb-wrong { background-color: var(--danger-soft); } .fb-wrong strong { color: var(--danger); }
+    .solution ol { margin-top: 6px; padding-left: 22px; }
+    .solution li + li { margin-top: 5px; }
+    .rates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .rates button { min-height: 46px; flex-wrap: wrap; padding: 6px 8px; }
+    .rate-wrong { color: var(--danger); } .rate-unsure { color: var(--warn); } .rate-ok { color: var(--ok); }
+    .rates [aria-pressed="true"] { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+    .stage-nav { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; background-color: var(--bg); }
+    .stage-nav .primary { min-width: 150px; min-height: 46px; }
+    .keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; font-size: 12.5px; color: var(--text-secondary); }
+    .result-top { display: flex; align-items: center; gap: 24px; }
+    .result-top > div:last-child { flex: 1 1 auto; min-width: 0; }
+    .parts { display: flex; gap: 2px; height: 10px; margin: 12px 0 8px; }
+    .parts i { border-radius: 4px; }
+    .p-ok { background-color: var(--ok); } .p-unsure { background-color: var(--warn); } .p-wrong { background-color: var(--danger); } .p-open { background-color: var(--rest); }
+    .result-list { display: flex; flex-direction: column; }
+    .result-list details { border-top: 1px solid var(--border); }
+    .result-list summary { display: flex; align-items: baseline; gap: 10px; padding: 10px 2px; cursor: pointer; list-style: none; }
+    .result-list summary::-webkit-details-marker { display: none; }
+    .result-list summary > span:nth-child(2) { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+    .result-list .answer { display: flex; flex-direction: column; gap: 8px; padding: 0 2px 14px; font-size: 14px; }
+    .mark { flex: 0 0 auto; min-width: 82px; padding: 1px 8px; border-radius: 999px; font-size: 12.5px; font-weight: 600; text-align: center; background-color: var(--surface-muted); color: var(--text-secondary); }
+    .m-ok { background-color: var(--ok-soft); color: var(--ok); }
+    .m-unsure { background-color: var(--warn-soft); color: var(--warn); }
+    .m-wrong { background-color: var(--danger-soft); color: var(--danger); }
+
+    /* ---------- Stoff & Schwächen ---------- */
+    .matrix { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .mx-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 84px) 96px; gap: 4px; align-items: stretch; }
+    .mx-row + .mx-row { margin-top: 4px; }
+    .mx-head { font-size: 12.5px; color: var(--text-secondary); align-items: end; }
+    .mx-head > :not(:first-child) { text-align: center; }
+    .mx-topic { justify-content: flex-start; min-height: 36px; padding: 4px 8px; border-color: transparent; background: none; text-align: left; font-weight: 450; }
+    .mx-topic b { flex: 0 0 26px; }
+    .mx-topic span:not(.badge) { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+    .mx-topic .badge { flex: 0 0 auto; }
+    .mx-topic[aria-pressed="true"] { background-color: var(--accent-soft); border-color: var(--accent); }
+    .mx-topic[aria-pressed="true"] .badge { background-color: var(--surface); }
+    .cell { min-height: 36px; padding: 2px; border-color: transparent; border-radius: 5px; font-size: 13px; font-variant-numeric: tabular-nums; gap: 5px; }
+    .s-new { background-color: var(--surface-muted); color: var(--text-secondary); }
+    .s-part { background-color: var(--accent-soft); color: var(--accent); }
+    .s-good { background-color: var(--ok-soft); color: var(--ok); }
+    .s-mid { background-color: var(--warn-soft); color: var(--warn); }
+    .s-weak { background-color: var(--danger-soft); color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+    .cell.none { background: none; color: var(--text-secondary); display: grid; place-items: center; }
+    .qb-card { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background-color: var(--bg); }
+    .qb-q { margin-top: 8px; font-size: 15.5px; font-weight: 550; line-height: 1.45; }
+    .qb-ans { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .qb-opts { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+    .qb-opts li { padding: 7px 11px; border: 1px solid var(--border); border-radius: 7px; background-color: var(--surface); font-size: 14px; }
+    .qb-opts li.is-ok { border-color: var(--ok); background-color: var(--ok-soft); color: var(--ok); font-weight: 550; }
+    .qb-steps { margin: 0; padding-left: 20px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
+    .qb-explain { padding: 9px 12px; border-left: 3px solid var(--accent); background-color: var(--surface); border-radius: 0 7px 7px 0; font-size: 13.5px; color: var(--text-secondary); }
+    .qb-select { min-height: 32px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 7px; background-color: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; max-width: 100%; }
+
+    /* ---------- Dialog & Hinweis ---------- */
+    dialog { width: min(440px, calc(100vw - 24px)); max-height: calc(100vh - 32px); padding: 20px; border: 1px solid var(--border); border-radius: 14px; background-color: var(--surface); color: var(--text); box-shadow: var(--shadow); overflow-y: auto; }
+    dialog::backdrop { background-color: rgba(10, 12, 14, 0.5); }
+    .sheet { display: flex; flex-direction: column; gap: 14px; }
+    .snack { position: fixed; left: 50%; bottom: 20px; z-index: 80; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px); padding: 9px 10px 9px 16px; border-radius: 10px; background-color: var(--text); color: var(--bg); font-size: 14px; box-shadow: var(--shadow); }
+    .snack button { min-height: 32px; padding: 3px 10px; border-color: currentColor; background: none; color: inherit; }
+
+    /* ---------- Schmalere Fenster ---------- */
+    @media (max-width: 1080px) {
+      .dash { grid-template-columns: minmax(0, 1fr) minmax(250px, 300px); }
+      .kpis { grid-column: 1 / -1; grid-row: 2; border-top: 1px solid var(--border); padding-top: 10px; }
+      .kpi:first-child { border-left: 0; }
+      .matrix { grid-template-columns: minmax(0, 1fr); }
+      .side { display: none; }
+      .plan.with-settings { grid-template-columns: minmax(0, 1fr); }
+      .settings { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 22px; }
+      .settings .wide { grid-column: 1 / -1; }
+    }
+    @media (max-width: 860px) {
+      .builder { grid-template-columns: minmax(0, 1fr); }
+      .launch { position: static; }
+      /* Woche als Tagesliste statt sieben Spalten */
+      .board { grid-template-columns: minmax(0, 1fr); }
+      .day { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 6px 12px; min-height: 0; }
+      .day-head { flex-direction: column; justify-content: flex-start; gap: 0; }
+      .day .load { grid-column: 1; }
+      .day .units { grid-column: 2; grid-row: 1 / span 2; }
+      .day.is-empty { padding-block: 5px; }
+      .day.is-empty .day-head { flex-direction: row; justify-content: flex-start; gap: 6px; }
+    }
+    .units { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 13px; }
+    @media (max-width: 640px) {
+      body { padding: 10px 10px 84px; }
+      .app { gap: 10px; }
+      .panel { padding: 12px; }
+      .dash { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px; }
+      /* „Planen“ ist die Startseite, die anderen Ansichten zeigen sofort ihren Inhalt */
+      body:not([data-view="plan"]) #dash { display: none; }
+      .ring { width: 62px; height: 62px; }
+      .dash .ring strong { font-size: 1rem; }
+      .kpis { grid-row: auto; grid-template-columns: 1fr 1fr; gap: 4px 0; padding-top: 8px; }
+      .kpi { min-height: 62px; padding: 4px 10px; }
+      .kpi:nth-child(odd) { border-left: 0; }
+      .kpi-value { font-size: 1.2rem; }
+      /* Ansichten als App-Leiste am unteren Rand */
+      .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; justify-content: space-around; gap: 0; padding: 4px 4px 6px; border: 0; border-top: 1px solid var(--border); background-color: var(--surface); }
+      .tab { position: relative; flex: 1 1 0; flex-direction: column; gap: 2px; min-height: 50px; margin: 0; padding: 5px 2px; border-bottom: 0; border-radius: 8px; font-size: 12px; }
+      .tab[aria-selected="true"] { background-color: var(--accent-soft); }
+      .tab .long { display: none; }
+      .tab .count { position: absolute; top: 2px; right: 14%; }
+      .settings, .pair, .modes { grid-template-columns: minmax(0, 1fr); }
+      .topics { grid-template-columns: 1fr 1fr; }
+      body.focus { padding-bottom: 10px; }
+      .qcard { min-height: 320px; padding: 18px 16px; gap: 14px; }
+      .question { font-size: 1.15rem; }
+      .keys { display: none; }
+      .stage-nav .primary { min-width: 0; flex: 1 1 auto; }
+      .result-top { gap: 14px; }
+      .ring.big { width: 92px; height: 92px; } .ring.big strong { font-size: 1.35rem; }
+      .mx-row { grid-template-columns: repeat(3, minmax(0, 1fr)) 62px; padding: 6px 0; border-top: 1px solid var(--border); }
+      .mx-row + .mx-row { margin-top: 0; }
+      .mx-row > :first-child { grid-column: 1 / -1; }
+      .mx-head { border: 0; font-size: 11px; }
+      .mx-head > :first-child { display: none; }
+      .snack { bottom: 78px; width: calc(100vw - 24px); justify-content: space-between; }
+      body.focus .snack { bottom: 76px; }
+    }
+    @media (pointer: coarse) { .keys, .option kbd, .rates kbd { display: none; } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body data-layout="app">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-build" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><path d="M3 8h14v12H3zM7 8V4h14v12h-4"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  </svg>
+
+  <main class="app" id="app">
+    <section class="dash panel" id="dash" aria-label="Lernstand auf einen Blick"></section>
+
+    <div class="tabs" id="tabs" role="tablist" aria-label="Bereiche der Lernzentrale">
+      <button type="button" class="tab" role="tab" id="tab-plan" data-view="plan" aria-controls="view-plan"><svg class="ico" aria-hidden="true"><use href="#i-cal"/></svg><span>Planen</span></button>
+      <button type="button" class="tab" role="tab" id="tab-build" data-view="build" aria-controls="view-build"><svg class="ico" aria-hidden="true"><use href="#i-build"/></svg><span>Abfrage<span class="long"> erstellen</span></span></button>
+      <button type="button" class="tab" role="tab" id="tab-session" data-view="session" aria-controls="view-session"><svg class="ico" aria-hidden="true"><use href="#i-card"/></svg><span><span class="long">Aktive </span>Session</span><span class="count" id="sessionCount" hidden></span></button>
+      <button type="button" class="tab" role="tab" id="tab-topics" data-view="topics" aria-controls="view-topics"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg><span>Stoff<span class="long"> &amp; Schwächen</span></span></button>
+    </div>
+
+    <!-- 1. Planen -->
+    <section class="view" id="view-plan" role="tabpanel" aria-labelledby="tab-plan" tabindex="-1" hidden>
+      <div class="plan" id="plan">
+        <form class="settings panel" id="planForm" aria-label="Einstellungen für den Lernplan" hidden>
+          <div class="field">
+            <label class="field-title" for="planExam">Prüfungsdatum</label>
+            <input type="date" id="planExam" data-persist="plan_exam">
+          </div>
+          <fieldset class="field">
+            <legend class="field-title">Verfügbare Wochentage</legend>
+            <div class="wds">
+              <label class="pick"><input type="checkbox" id="wd0" data-persist="plan_wd0" checked><span>Mo</span></label>
+              <label class="pick"><input type="checkbox" id="wd1" data-persist="plan_wd1" checked><span>Di</span></label>
+              <label class="pick"><input type="checkbox" id="wd2" data-persist="plan_wd2" checked><span>Mi</span></label>
+              <label class="pick"><input type="checkbox" id="wd3" data-persist="plan_wd3" checked><span>Do</span></label>
+              <label class="pick"><input type="checkbox" id="wd4" data-persist="plan_wd4" checked><span>Fr</span></label>
+              <label class="pick"><input type="checkbox" id="wd5" data-persist="plan_wd5"><span>Sa</span></label>
+              <label class="pick"><input type="checkbox" id="wd6" data-persist="plan_wd6"><span>So</span></label>
+            </div>
+          </fieldset>
+          <div class="field">
+            <div class="field-title"><label for="planParallel">Anteil am Lerntag</label><output id="parallelOut" for="planParallel"></output></div>
+            <input type="range" id="planParallel" min="1" max="4" step="1" value="1" data-persist="plan_parallel" aria-describedby="parallelHint">
+            <div class="ticks" aria-hidden="true"><span>1/1</span><span>1/2</span><span>1/3</span><span>1/4</span></div>
+            <p class="small-text" id="parallelHint"></p>
+          </div>
+          <div class="field">
+            <div class="field-title"><label for="planHours">Voller Lerntag</label><output id="hoursOut" for="planHours"></output></div>
+            <input type="range" id="planHours" min="1" max="12" step="0.5" value="6" data-persist="plan_hours">
+          </div>
+          <label class="check wide" id="exercisesField"><input type="checkbox" id="planExercises" data-persist="plan_exercises" checked><span>Übungsseiten mit einplanen</span></label>
+        </form>
+        <div class="plan-main" id="planMain"></div>
+      </div>
+    </section>
+
+    <!-- 2. Abfrage erstellen -->
+    <section class="view" id="view-build" role="tabpanel" aria-labelledby="tab-build" tabindex="-1" hidden>
+      <form class="builder" id="builder">
+        <div class="steps panel">
+          <div>
+            <div class="row spread step-head">
+              <h2>Themen</h2>
+              <div class="row">
+                <button type="button" class="sm" data-act="topics-all">Alle</button>
+                <button type="button" class="sm" data-act="topics-none">Keine</button>
+                <button type="button" class="sm" data-act="topics-weak">Nur schwache</button>
+              </div>
+            </div>
+            <div class="topics" id="topicPicks" role="group" aria-label="Themen"></div>
+          </div>
+          <div class="pair">
+            <div><h2 class="step-head">Detailgrad</h2><div class="seg" id="levelPicks" role="group" aria-label="Detailgrad"></div></div>
+            <div><h2 class="step-head">Anzahl Fragen</h2><div class="seg" id="countPicks" role="radiogroup" aria-label="Anzahl Fragen"></div></div>
+          </div>
+          <div><h2 class="step-head">Abfragetechnik</h2><div class="seg" id="techPicks" role="radiogroup" aria-label="Abfragetechnik"></div></div>
+          <div><h2 class="step-head">Modus</h2><div class="modes" id="modePicks" role="radiogroup" aria-label="Modus"></div></div>
+        </div>
+        <aside class="launch panel" aria-label="Deine Session">
+          <div id="launchInfo" aria-live="polite"></div>
+          <label class="check"><input type="checkbox" id="shuffleBox"><span>Zufällige Reihenfolge</span></label>
+          <button type="submit" class="primary" id="startBtn"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg>Session starten</button>
+        </aside>
+      </form>
+    </section>
+
+    <!-- 3. Aktive Session -->
+    <section class="view" id="view-session" role="tabpanel" aria-labelledby="tab-session" tabindex="-1" hidden>
+      <div class="stage" id="stage"></div>
+    </section>
+
+    <!-- 4. Stoff & Schwächen -->
+    <section class="view" id="view-topics" role="tabpanel" aria-labelledby="tab-topics" tabindex="-1" hidden>
+      <div class="matrix">
+        <div class="panel" id="matrix"></div>
+        <section class="panel" id="questionBrowser" aria-label="Fragen durchblättern"></section>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="sheet"></dialog>
+  <div class="snack" id="snack" role="status" hidden></div>
+
+  <script>
+    /* studyhub:bridge */
+    (function (global) {
+      "use strict";
+
+      var isEmbedded = global.parent && global.parent !== global;
+      var standaloneKey = "studyhub-standalone::" + (global.location.pathname || "page").toLowerCase();
+      var state = {};
+      var isReady = false;
+      var readyCallbacks = [];
+      var themeCallbacks = [];
+      var fallbackTimer = null;
+
+      function readStandaloneState() {
+        try {
+          var raw = global.localStorage.getItem(standaloneKey);
+          return raw ? JSON.parse(raw) : {};
+        } catch (_err) {
+          return {};
+        }
+      }
+
+      function writeStandaloneState(next) {
+        try {
+          global.localStorage.setItem(standaloneKey, JSON.stringify(next));
+        } catch (_err) {
+          // ignore
+        }
+      }
+
+      function applyTheme(theme) {
+        var normalized = theme === "dark" ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", normalized);
+        for (var i = 0; i < themeCallbacks.length; i++) {
+          try { themeCallbacks[i](normalized); } catch (_err) {}
+        }
+      }
+
+      function applyPersistedDom() {
+        var els = document.querySelectorAll("[data-persist]");
+        for (var i = 0; i < els.length; i++) {
+          var el = els[i];
+          var key = el.getAttribute("data-persist");
+          if (!key || !Object.prototype.hasOwnProperty.call(state, key)) {
+            continue;
+          }
+          var val = state[key];
+          if (el.tagName === "DETAILS") {
+            el.open = Boolean(val);
+          } else if (el.type === "checkbox") {
+            el.checked = Boolean(val);
+          } else if (el.type === "radio") {
+            el.checked = (el.value === val);
+          } else {
+            el.value = val != null ? String(val) : "";
+          }
+        }
+      }
+
+      function bindAutoPersist() {
+        function handleFieldEvent(event) {
+          var el = event.target;
+          if (!el || !el.getAttribute) {
+            return;
+          }
+          var key = el.getAttribute("data-persist");
+          if (!key) {
+            return;
+          }
+          var val;
+          if (el.tagName === "DETAILS") {
+            val = el.open;
+          } else if (el.type === "checkbox") {
+            val = el.checked;
+          } else if (el.type === "radio") {
+            if (!el.checked) return;
+            val = el.value;
+          } else {
+            val = el.value;
+          }
+          api.set(key, val);
+        }
+
+        document.addEventListener("input", handleFieldEvent, true);
+        document.addEventListener("change", handleFieldEvent, true);
+        document.addEventListener("toggle", handleFieldEvent, true);
+      }
+
+      function markReady(initialState, theme) {
+        if (fallbackTimer) {
+          clearTimeout(fallbackTimer);
+          fallbackTimer = null;
+        }
+        state = initialState && typeof initialState === "object" ? Object.assign({}, initialState) : {};
+        applyTheme(theme);
+        applyPersistedDom();
+
+        var firstInit = !isReady;
+        isReady = true;
+        if (firstInit) {
+          while (readyCallbacks.length > 0) {
+            var cb = readyCallbacks.shift();
+            try { cb(api.getAll()); } catch (_err) {}
+          }
+        }
+      }
+
+      var api = {
+        ready: function (cb) {
+          if (typeof cb !== "function") return;
+          if (isReady) {
+            cb(api.getAll());
+          } else {
+            readyCallbacks.push(cb);
+          }
+        },
+        get: function (key, fallback) {
+          return Object.prototype.hasOwnProperty.call(state, key) ? state[key] : fallback;
+        },
+        set: function (key, value) {
+          state[key] = value;
+          if (isEmbedded) {
+            var patch = {};
+            patch[key] = value;
+            try {
+              global.parent.postMessage({ channel: "studyhub", type: "state:patch", patch: patch }, "*");
+            } catch (_err) {}
+          } else {
+            writeStandaloneState(state);
+          }
+        },
+        getAll: function () {
+          return Object.assign({}, state);
+        },
+        setAll: function (nextState) {
+          state = nextState && typeof nextState === "object" ? Object.assign({}, nextState) : {};
+          applyPersistedDom();
+          if (isEmbedded) {
+            try {
+              global.parent.postMessage({ channel: "studyhub", type: "state:set", state: state }, "*");
+            } catch (_err) {}
+          } else {
+            writeStandaloneState(state);
+          }
+        },
+        suggestTitle: function (title) {
+          if (!isEmbedded || typeof title !== "string") return;
+          try {
+            global.parent.postMessage({ channel: "studyhub", type: "title:suggest", title: title }, "*");
+          } catch (_err) {}
+        },
+        onThemeChange: function (cb) {
+          if (typeof cb === "function") {
+            themeCallbacks.push(cb);
+          }
+        }
+      };
+
+      global.StudyHub = api;
+      global.Lernhub = api;
+      bindAutoPersist();
+
+      var searchHits = [];
+      var currentHitIdx = -1;
+
+      function ensureSearchStyle() {
+        if (document.getElementById("studyhub-search-style")) return;
+        var st = document.createElement("style");
+        st.id = "studyhub-search-style";
+        st.textContent =
+          "mark.studyhub-hit{background:#fde047;color:#1a1c1e;padding:0 2px;border-radius:3px;}" +
+          "mark.studyhub-hit.is-current{background:#fb923c;color:#111;outline:2px solid #ea580c;}" +
+          "[data-theme='dark'] mark.studyhub-hit{background:#854d0e;color:#fef9c3;}" +
+          "[data-theme='dark'] mark.studyhub-hit.is-current{background:#ea580c;color:#fff;outline:2px solid #fdba74;}";
+        (document.head || document.documentElement).appendChild(st);
+      }
+
+      function clearSearchHighlights() {
+        var marks = document.querySelectorAll("mark.studyhub-hit");
+        var parents = [];
+        for (var i = 0; i < marks.length; i++) {
+          var m = marks[i];
+          var p = m.parentNode;
+          if (!p) continue;
+          p.replaceChild(document.createTextNode(m.textContent || ""), m);
+          if (parents.indexOf(p) === -1) parents.push(p);
+        }
+        for (var j = 0; j < parents.length; j++) {
+          try { parents[j].normalize(); } catch (_e) {}
+        }
+        searchHits = [];
+        currentHitIdx = -1;
+      }
+
+      function openAncestorDetails(el) {
+        var p = el && el.parentElement;
+        while (p) {
+          if (p.tagName === "DETAILS" && !p.open) p.open = true;
+          p = p.parentElement;
+        }
+      }
+
+      function postSearchMatches() {
+        if (!isEmbedded) return;
+        try {
+          global.parent.postMessage({
+            channel: "studyhub",
+            type: "search:matches",
+            count: searchHits.length,
+            index: currentHitIdx
+          }, "*");
+        } catch (_err) {}
+      }
+
+      function jumpToSearchHit(idx) {
+        if (searchHits.length === 0) {
+          currentHitIdx = -1;
+          postSearchMatches();
+          return;
+        }
+        for (var i = 0; i < searchHits.length; i++) {
+          searchHits[i].classList.remove("is-current");
+        }
+        currentHitIdx = ((idx % searchHits.length) + searchHits.length) % searchHits.length;
+        var target = searchHits[currentHitIdx];
+        target.classList.add("is-current");
+        openAncestorDetails(target);
+        // Lernzentrale: Ansicht mit dem Treffer einblenden
+        target.dispatchEvent(new CustomEvent("studyhub:hit", { bubbles: true }));
+        try {
+          target.scrollIntoView({ behavior: "smooth", block: "center" });
+        } catch (_e) {
+          target.scrollIntoView(true);
+        }
+        postSearchMatches();
+      }
+
+      function highlightSearchQuery(query) {
+        clearSearchHighlights();
+        var trimmed = String(query || "").trim();
+        if (!trimmed || !document.body) {
+          postSearchMatches();
+          return;
+        }
+        ensureSearchStyle();
+        var rawTokens = trimmed.split(/\s+/).filter(Boolean);
+        var unique = [];
+        for (var i = 0; i < rawTokens.length; i++) {
+          var low = rawTokens[i].toLowerCase();
+          var exists = false;
+          for (var u = 0; u < unique.length; u++) {
+            if (unique[u].toLowerCase() === low) { exists = true; break; }
+          }
+          if (!exists) unique.push(rawTokens[i]);
+        }
+        unique.sort(function (a, b) { return b.length - a.length; });
+        var pattern = unique.map(function (t) {
+          return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        }).join("|");
+        if (!pattern) {
+          postSearchMatches();
+          return;
+        }
+        var rx = new RegExp("(" + pattern + ")", "gi");
+        var nodes = [];
+        var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+        var n;
+        while ((n = walker.nextNode())) {
+          if (!n.nodeValue || !n.nodeValue.trim()) continue;
+          var el = n.parentElement;
+          var skip = false;
+          while (el && el !== document.body) {
+            var tag = el.tagName ? el.tagName.toUpperCase() : "";
+            if (tag === "SCRIPT" || tag === "STYLE" || tag === "NOSCRIPT" ||
+                tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT" || tag === "OPTION" ||
+                tag === "SVG" || (el.namespaceURI && el.namespaceURI.indexOf("svg") !== -1) ||
+                (el.classList && el.classList.contains("toc-side"))) {
+              skip = true;
+              break;
+            }
+            el = el.parentElement;
+          }
+          if (!skip && rx.test(n.nodeValue)) {
+            nodes.push(n);
+          }
+          rx.lastIndex = 0;
+        }
+
+        for (var k = 0; k < nodes.length; k++) {
+          var textNode = nodes[k];
+          var text = textNode.nodeValue;
+          var parent = textNode.parentNode;
+          if (!parent) continue;
+          var frag = document.createDocumentFragment();
+          var lastIdx = 0;
+          var match;
+          rx.lastIndex = 0;
+          while ((match = rx.exec(text)) !== null) {
+            if (match.index > lastIdx) {
+              frag.appendChild(document.createTextNode(text.slice(lastIdx, match.index)));
+            }
+            var mark = document.createElement("mark");
+            mark.className = "studyhub-hit";
+            mark.textContent = match[0];
+            frag.appendChild(mark);
+            searchHits.push(mark);
+            lastIdx = rx.lastIndex;
+          }
+          if (lastIdx < text.length) {
+            frag.appendChild(document.createTextNode(text.slice(lastIdx)));
+          }
+          parent.replaceChild(frag, textNode);
+        }
+
+        if (searchHits.length > 0) {
+          jumpToSearchHit(0);
+        } else {
+          postSearchMatches();
+        }
+      }
+
+      function stepSearchHit(delta) {
+        if (searchHits.length === 0) return;
+        jumpToSearchHit(currentHitIdx + (Number(delta) || 1));
+      }
+
+      global.addEventListener("message", function (event) {
+        var msg = event && event.data;
+        if (!msg || (msg.channel !== "studyhub" && msg.channel !== "lernhub")) {
+          return;
+        }
+        if (msg.type === "init") {
+          markReady(msg.state, msg.theme);
+        } else if (msg.type === "theme" && msg.theme) {
+          applyTheme(msg.theme);
+        } else if (msg.type === "search:highlight") {
+          highlightSearchQuery(msg.query);
+        } else if (msg.type === "search:step") {
+          stepSearchHit(msg.delta);
+        }
+      });
+
+      function sendSearchIndex() {
+        if (!isEmbedded || !document.body) {
+          return;
+        }
+        try {
+          var clone = document.body.cloneNode(true);
+          var junk = clone.querySelectorAll("script, style, noscript");
+          for (var i = 0; i < junk.length; i++) {
+            if (junk[i].parentNode) {
+              junk[i].parentNode.removeChild(junk[i]);
+            }
+          }
+          var txt = (clone.textContent || "").replace(/\s+/g, " ").trim();
+          if (txt) {
+            global.parent.postMessage({ channel: "studyhub", type: "search:index", text: txt }, "*");
+          }
+        } catch (_err) {}
+      }
+
+      function boot() {
+        if (isEmbedded) {
+          try {
+            global.parent.postMessage({ channel: "studyhub", type: "ready" }, "*");
+          } catch (_err) {}
+          sendSearchIndex();
+          fallbackTimer = setTimeout(function () {
+            if (!isReady) {
+              var sysDark = global.matchMedia && global.matchMedia("(prefers-color-scheme: dark)").matches;
+              markReady(readStandaloneState(), sysDark ? "dark" : "light");
+            }
+          }, 350);
+        } else {
+          var prefersDark = global.matchMedia && global.matchMedia("(prefers-color-scheme: dark)").matches;
+          markReady(readStandaloneState(), prefersDark ? "dark" : "light");
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", boot);
+      } else {
+        boot();
+      }
+    })(window);
+
+    /* studyhub:scroll – meldet Scrollstand und Seitenlänge an die Fortschrittsleiste im Hub */
+    (function (global) {
+      "use strict";
+      if (!global.parent || global.parent === global) return;
+      var queued = false;
+      var last = "";
+
+      function report(force) {
+        queued = false;
+        var root = document.scrollingElement || document.documentElement;
+        var vh = root.clientHeight;
+        if (!vh) return; // Tab ist gerade ausgeblendet
+        var y = Math.max(0, Math.round(root.scrollTop));
+        var max = Math.max(0, root.scrollHeight - vh);
+        var loaded = document.readyState === "complete";
+        var key = [y, max, vh, loaded].join("|");
+        if (!force && key === last) return;
+        last = key;
+        try {
+          global.parent.postMessage({ channel: "studyhub", type: "scroll:progress", y: y, max: max, vh: vh, loaded: loaded }, "*");
+        } catch (_err) {}
+      }
+
+      function queue() {
+        if (queued) return;
+        queued = true;
+        global.requestAnimationFrame(function () { report(false); });
+      }
+
+      global.addEventListener("scroll", queue, { passive: true });
+      global.addEventListener("resize", queue);
+      global.addEventListener("load", function () { setTimeout(queue, 0); });
+      global.addEventListener("message", function (event) {
+        var msg = event && event.data;
+        if (event.source === global.parent && msg && msg.type === "scroll:request") report(true);
+      });
+      if ("ResizeObserver" in global && document.body) new ResizeObserver(queue).observe(document.body);
+      queue();
+    })(window);
+  </script>
+  <script>
+  (function () {
+    "use strict";
+
+    /* ######################## KURSDATEN: für einen neuen Kurs nur diesen Block ersetzen ######################## */
+    var COURSE = {
+      name: "Mein Kurs",
+      examInfo: "Prüfungsinformationen hier eintragen.",
+      scopeNote: "Hinweise zur Klausurrelevanz hier eintragen.",
+      /* Klausurrelevanz: jede Lektion verweist mit rel auf einen dieser Einträge */
+      relevance: {
+        kern: { label: "Kernstoff", text: "Direkt klausurrelevant: Begriffe erklären, rechnen, Fehler zuordnen und Entscheidungen begründen." },
+        verbindung: { label: "Verknüpfung", text: "Verbindet Konzepte über mehrere Vorlesungen hinweg." },
+        praxis: { label: "Praxisbeispiel", text: "Praktische Beispiele, mit denen du Transferfragen begründen kannst." }
+      }
+    };
+
+    /* Lektionen: id = Tab-ID aus hub.config.js, learn = geschätzte Lernzeit in Minuten, rel = Klausurrelevanz */
+    var LESSONS = [];
+    var QUIZ_MIN = 30; // Minuten je Abfrage-Einheit
+
+    /* Fragenpool. Inhalte stammen aus den Lernseiten in pages/ (Selbsttests, Kontrollfragen, Stolperfallen).
+       t = Lektion (Tab-ID) · l = Detailgrad 1..3 · k = Technik (mc | tf | cloze | open)
+       mc: o = Optionen, a = Index · tf: a = true/false · cloze: a = gültige Antworten · open: s = Lösungsschritte */
+    var QUESTIONS = [];
+
+    /* ######################## ENDE KURSDATEN ######################## */
+
+    /* ======================= Lernplan: reine Berechnung ======================= */
+    var WD = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+
+    function addDays(iso, n) {
+      var p = iso.split("-");
+      return new Date(Date.UTC(+p[0], p[1] - 1, +p[2] + n)).toISOString().slice(0, 10);
+    }
+    function weekdayOf(iso) { // 0 = Montag
+      var p = iso.split("-");
+      return (new Date(Date.UTC(+p[0], p[1] - 1, +p[2])).getUTCDay() + 6) % 7;
+    }
+    function daysBetween(a, b) {
+      return Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 86400000);
+    }
+    function todayIso() {
+      var d = new Date();
+      return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+    }
+
+    /** Teilt eine Aufgabe in möglichst gleiche Teile zu höchstens max Minuten (5-Minuten-Raster, Rest vorn). */
+    function splitTask(total, max) {
+      var n = Math.max(1, Math.ceil(total / max));
+      var parts = [], left = total;
+      for (var i = 0; i < n; i++) {
+        var part = Math.min(max, Math.ceil(left / (n - i) / 5) * 5);
+        parts.push(part);
+        left -= part;
+      }
+      return parts;
+    }
+
+    /** Kleinste Tageslast, mit der alle Einheiten in Reihenfolge auf höchstens "days" Tage passen. */
+    function pack(units, days) {
+      function group(limit) {
+        var out = [], sum = Infinity;
+        units.forEach(function (u) {
+          if (sum + u.min > limit) { out.push([]); sum = 0; }
+          out[out.length - 1].push(u);
+          sum += u.min;
+        });
+        return out;
+      }
+      var lo = Math.max.apply(null, units.map(function (u) { return u.min; }));
+      var hi = units.reduce(function (s, u) { return s + u.min; }, 0);
+      while (lo < hi) {
+        var mid = Math.floor((lo + hi) / 2);
+        if (group(mid).length <= days) hi = mid; else lo = mid + 1;
+      }
+      return { load: lo, groups: group(lo) };
+    }
+
+    /**
+     * @param {object} input today, exam (JJJJ-MM-TT), weekdays [Mo..So], parallel 1..4, hours (voller Lerntag),
+     *                       tasks [{ lesson, learn, quiz }] = noch offene Minuten je Lektion
+     */
+    function buildPlan(input) {
+      if (!input.exam) return { error: "Wähle zuerst dein Prüfungsdatum." };
+      if (input.exam <= input.today) return { error: "Das Prüfungsdatum muss in der Zukunft liegen." };
+      if (daysBetween(input.today, input.exam) > 730) return { error: "Das Prüfungsdatum liegt mehr als zwei Jahre in der Zukunft. Bitte prüfe das Jahr." };
+      var dates = [];
+      for (var d = input.today; d < input.exam; d = addDays(d, 1)) {
+        if (input.weekdays[weekdayOf(d)]) dates.push(d);
+      }
+      if (!dates.length) return { error: "Bis zur Prüfung gibt es keinen verfügbaren Lerntag. Wähle mehr Wochentage aus." };
+
+      var cap = Math.max(15, Math.round(input.hours * 60 / input.parallel));
+      var buffer = dates.length > 1 ? dates.pop() : null; // letzter Lerntag vor der Prüfung
+      var total = input.tasks.reduce(function (s, t) { return s + t.learn + t.quiz; }, 0);
+      var plan = {
+        created: input.today, exam: input.exam, weekdays: input.weekdays.slice(), parallel: input.parallel, hours: input.hours,
+        cap: cap, total: total, load: 0, missing: Math.max(0, total - cap * dates.length), hasBuffer: Boolean(buffer), days: []
+      };
+
+      var best = null;
+      if (total > 0) {
+        // Erst große Blöcke versuchen, nur bei Platzmangel feiner teilen
+        [1, 0.75, 0.5, 0.25].some(function (f) {
+          var max = Math.max(15, Math.floor(cap * f / 5) * 5);
+          var units = [];
+          input.tasks.forEach(function (t) {
+            [["lernen", t.learn], ["abfragen", t.quiz]].forEach(function (x) {
+              if (!(x[1] > 0)) return;
+              var parts = splitTask(x[1], max);
+              parts.forEach(function (min, i) {
+                units.push({ lesson: t.lesson, kind: x[0], part: i + 1, parts: parts.length, min: min });
+              });
+            });
+          });
+          var packed = pack(units, dates.length);
+          if (!best || packed.load < best.load) best = packed;
+          return best.load <= cap;
+        });
+        plan.load = best.load;
+      }
+
+      var groups = best ? best.groups : [];
+      var byIndex = {};
+      groups.forEach(function (g, i) { byIndex[Math.floor(i * dates.length / groups.length)] = g; });
+      dates.forEach(function (date, i) { plan.days.push({ date: date, units: byIndex[i] || [] }); });
+      if (buffer) {
+        plan.days.push({ date: buffer, buffer: true, units: [{ lesson: null, kind: "wiederholen", part: 1, parts: 1, min: cap }] });
+      }
+      return plan;
+    }
+
+    /* ======================= Abfrage-Trainer ======================= */
+    var LEVELS = { 1: "Überblick", 2: "Prüfungsniveau", 3: "Detail & Transfer" };
+    var TECHS = { all: "Gemischt", mc: "Multiple Choice", tf: "Wahr / Falsch", cloze: "Lückentext", open: "Offen / Transfer" };
+    var RESULTS = { wrong: "Falsch", unsure: "Unsicher", ok: "Gewusst" };
+    var MODES = {
+      instant: { label: "Sofort-Feedback", text: "Nach jeder Frage siehst du Lösung und Begründung. Gut zum Lernen." },
+      exam: { label: "Prüfungssimulation", text: "Zeitlimit, keine Hinweise. Auswertung erst nach der Abgabe." }
+    };
+    var COUNTS = [5, 10, 20, 0];                                // 0 = alle
+    var SECONDS = { mc: 60, tf: 40, cloze: 45, open: 180 };     // Richtzeit je Technik (Schätzwerte)
+    var REPEAT_AFTER = [0, 1, 3, 7, 14, 30];                    // Tage bis zur Wiederholung nach n-mal „Gewusst“ in Folge
+    var VIEWS = ["plan", "build", "session", "topics"];
+
+    var api = window.StudyHub;
+    var embedded = window.parent !== window;
+    var hubLessons = null;   // Stand aus der Fortschrittsleiste: { id: { title, read, done } }
+    var S = { view: "plan" }; // Laufzeit-Zustand
+    var undoFn = null, snackTimer = null;
+
+    function $(id) { return document.getElementById(id); }
+    function esc(s) {
+      return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
+    }
+    function byId(list, id) { return list.filter(function (x) { return x.id === id; })[0]; }
+    function lesson(id) { return byId(LESSONS, id); }
+    function splitTitle(id) {
+      var t = lesson(id).title;
+      var m = t.match(/^(.+?)(?:\s+·\s+|:\s+)(.+)$/);
+      return m ? [m[1], m[2]] : ["", t];
+    }
+    function short(id) { return splitTitle(id)[0]; }
+    function longName(id) { return splitTitle(id)[1]; }
+    function icon(name) { return '<svg class="ico" aria-hidden="true"><use href="#i-' + name + '"/></svg>'; }
+    function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+    function clone(x) { return x === undefined ? null : JSON.parse(JSON.stringify(x)); }
+    function send(msg) {
+      if (embedded) window.parent.postMessage(Object.assign({ channel: "studyhub" }, msg), "*");
+    }
+
+    function loadState() {
+      var allIds = LESSONS.map(function (l) { return l.id; });
+      S.topics = api.get("tr_topics", allIds).filter(function (id) { return allIds.indexOf(id) !== -1; });
+      S.levels = api.get("tr_levels", [1, 2, 3]);
+      S.tech = TECHS[api.get("tr_tech", "all")] ? api.get("tr_tech", "all") : "all";
+      S.count = Number(api.get("tr_count", 10));
+      S.mode = MODES[api.get("tr_mode", "instant")] ? api.get("tr_mode", "instant") : "instant";
+      S.shuffle = api.get("tr_shuffle", true);
+      S.results = Object.assign({}, api.get("tr_results", {}));
+      S.hist = Object.assign({}, api.get("tr_hist", {}));   // je Frage: n = Treffer in Folge, at = letzter Tag
+      S.active = api.get("tr_active", []).slice();          // Tage mit Lernaktivität
+      S.round = clone(api.get("tr_round", null));
+      if (S.round) {
+        S.round.ids = S.round.ids.filter(function (id) { return byId(QUESTIONS, id); });
+        S.round.idx = Math.max(0, Math.min(S.round.idx || 0, S.round.ids.length - 1));
+        S.round.mode = S.round.mode || "instant"; // Runden aus der früheren Trainer-Version
+        S.round.shown = S.round.shown || {};
+        S.round.secs = S.round.secs || 0;
+        if (!S.round.ids.length) S.round = null;
+      }
+      S.log = Object.assign({}, api.get("plan_log", {}));
+      S.plan = clone(api.get("plan_data", null));
+      S.sort = api.get("ui_sort", "chapter");
+      S.settings = api.get("ui_settings", window.innerWidth > 1080); // schmal: Kalender zuerst
+      S.view = VIEWS.indexOf(api.get("ui_view", "plan")) !== -1 ? api.get("ui_view", "plan") : "plan";
+      S.topic = null;
+      S.qbTopic = "all";
+      S.qbIdx = 0;
+      S.qbShowAnswer = true;
+      S.week = null;
+    }
+
+    /* ---------- Hinweis mit Rückgängig, Dialog, Aktivität ---------- */
+    function snack(text, undo) {
+      clearTimeout(snackTimer);
+      undoFn = undo || null;
+      $("snack").innerHTML = "<span>" + esc(text) + "</span>" + (undo ? '<button type="button" data-act="undo">Rückgängig</button>' : "");
+      $("snack").hidden = false;
+      snackTimer = setTimeout(function () { $("snack").hidden = true; undoFn = null; }, undo ? 8000 : 4000);
+    }
+    function openSheet(html) {
+      $("sheet").innerHTML = '<div class="sheet">' + html + "</div>";
+      if (!$("sheet").open) $("sheet").showModal();
+    }
+    function closeSheet() { if ($("sheet").open) $("sheet").close(); }
+
+    function markActive() {
+      var today = todayIso();
+      if (S.active.indexOf(today) !== -1) return;
+      S.active = S.active.concat(today).slice(-400);
+      api.set("tr_active", S.active);
+    }
+    /** Lerntage in Folge. Wochentage, die im Lernplan frei sind, unterbrechen die Serie nicht. */
+    function streak() {
+      var free = S.plan && !S.plan.error && S.plan.weekdays && S.plan.weekdays.some(Boolean) ? S.plan.weekdays : null;
+      var d = todayIso(), n = 0;
+      for (var i = 0; i < 400; i++, d = addDays(d, -1)) {
+        if (S.active.indexOf(d) !== -1) n++;
+        else if (i > 0 && !(free && !free[weekdayOf(d)])) break; // heute darf noch offen sein
+      }
+      return n;
+    }
+
+    /* ---------- Beherrschung & Wiederholung ---------- */
+    function questionsOf(id) { return QUESTIONS.filter(function (q) { return q.t === id; }); }
+    function tally(qs) {
+      var c = { ok: 0, unsure: 0, wrong: 0, open: 0, all: qs.length };
+      qs.forEach(function (q) { c[S.results[q.id] || "open"]++; });
+      return c;
+    }
+    /** Anteil 0..1 der Fragen, die zuletzt „Gewusst“ waren */
+    function mastery(qs) {
+      var c = tally(qs);
+      return c.all ? c.ok / c.all : 0;
+    }
+    function pctText(x) { return Math.round(x * 100) + " %"; }
+    function isWeak(q) { return S.results[q.id] === "wrong" || S.results[q.id] === "unsure"; }
+    function isDue(q) {
+      if (isWeak(q)) return true;
+      var h = S.hist[q.id];
+      return S.results[q.id] === "ok" && Boolean(h) && daysBetween(h.at, todayIso()) >= REPEAT_AFTER[Math.min(h.n, REPEAT_AFTER.length - 1)];
+    }
+    function record(id, result) {
+      var today = todayIso(), h = S.hist[id] || { n: 0, at: null };
+      S.hist[id] = { n: result !== "ok" ? 0 : h.at === today && h.n > 0 ? h.n : h.n + 1, at: today };
+      S.results[id] = result;
+      api.set("tr_results", S.results);
+      api.set("tr_hist", S.hist);
+      markActive();
+    }
+
+    /* ======================= Ansichten ======================= */
+    function inFocus() { return S.view === "session" && Boolean(S.round) && !S.round.done; }
+    function show(view, keepScroll) {
+      if (view !== "session") S.back = view;
+      S.view = view;
+      api.set("ui_view", view);
+      VIEWS.forEach(function (v) {
+        $("view-" + v).hidden = v !== view;
+        $("tab-" + v).setAttribute("aria-selected", v === view ? "true" : "false");
+        $("tab-" + v).tabIndex = v === view ? 0 : -1;
+      });
+      document.body.dataset.view = view;
+      document.body.classList.toggle("focus", inFocus());
+      if (view === "plan") scrollWeeks();
+      if (!keepScroll) window.scrollTo(0, 0);
+    }
+    function renderAll() {
+      renderDash();
+      renderPlan();
+      renderBuilder();
+      renderStage();
+      renderTopics();
+      document.body.classList.toggle("focus", inFocus());
+    }
+    function ring(value, label, big) {
+      var c = 2 * Math.PI * 40;
+      return '<div class="ring' + (big ? " big" : "") + '" role="img" aria-label="' + esc(label) + '"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="40"/>' +
+        (value > 0 ? '<circle class="value" cx="50" cy="50" r="40" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + (c * (1 - value)).toFixed(1) + '"/>' : "") +
+        '</svg><strong aria-hidden="true">' + pctText(value) + "</strong></div>";
+    }
+
+    /* ---------- Command Center ---------- */
+    /** Was als Nächstes dran ist: heute, sonst überfällig, sonst vorziehen */
+    function nextUnit() {
+      if (!S.plan || S.plan.error || todayIso() >= S.plan.exam) return null;
+      var today = todayIso(), found = { today: null, late: null, next: null };
+      S.plan.days.forEach(function (d) {
+        var open = d.units.filter(function (u) { return !unitDone(u); })[0];
+        if (!open) return;
+        if (d.date === today) found.today = open;
+        else if (d.date < today) { if (!d.buffer) found.late = found.late || open; }
+        else found.next = found.next || open;
+      });
+      var kind = found.today ? "today" : found.late ? "late" : found.next ? "next" : null;
+      return kind && { kind: kind, unit: found[kind] };
+    }
+    function renderDash() {
+      var today = todayIso(), p = S.plan && !S.plan.error ? S.plan : null, all = tally(QUESTIONS);
+      var due = QUESTIONS.filter(isDue).length, weak = QUESTIONS.filter(isWeak).length;
+      var day = p && p.days.filter(function (d) { return d.date === today; })[0];
+      var units = day ? day.units : [], left = units.filter(function (u) { return !unitDone(u); });
+      var leftMin = left.reduce(function (s, u) { return s + u.min; }, 0);
+      var toExam = p ? daysBetween(today, p.exam) : null;
+      var goal = !p ? ["–", "Noch kein Lernplan"] : !units.length ? ["Frei", "Heute ist nichts geplant"] :
+        [(units.length - left.length) + " / " + units.length, left.length ? "noch " + fmtMin(leftMin) : "Tagesziel geschafft"];
+      var exam = !p ? ["–", "Datum eintragen"] : toExam > 0 ? [plural(toExam, "Tag", "Tage"), "bis " + WD[weekdayOf(p.exam)] + ", " + fmtDate(p.exam)] : toExam === 0 ? ["Heute", "Viel Erfolg!"] : ["Vorbei", "Neues Datum eintragen"];
+      var run = streak(), dots = "";
+      for (var i = 6; i >= 0; i--) dots += '<i class="' + (S.active.indexOf(addDays(today, -i)) !== -1 ? "on" : "") + '"></i>';
+
+      var next = nextUnit(), cta;
+      if (S.round && !S.round.done) cta = ["resume", "Session fortsetzen", (S.round.label || "Abfrage") + " · Frage " + (S.round.idx + 1) + " von " + S.round.ids.length];
+      else if (!p || toExam <= 0) cta = ["setup", "Lernplan anlegen", "Prüfungsdatum und Lerntage festlegen"];
+      else if (next) cta = ["next", { today: "Heutige Einheit starten", late: "Überfällige Einheit nachholen", next: "Nächste Einheit vorziehen" }[next.kind], unitText(next.unit) + " · " + fmtMin(next.unit.min)];
+      else cta = ["mixed", "Gemischt wiederholen", "Alle Einheiten sind erledigt"];
+
+      $("dash").innerHTML =
+        '<div class="dash-main">' + ring(mastery(QUESTIONS), "Beherrschungsgrad " + pctText(mastery(QUESTIONS))) +
+          "<div><h1>" + esc(COURSE.name) + '</h1><p class="small-text">Lernzentrale</p><p class="small-text">' + all.ok + " von " + all.all + " Fragen gewusst</p></div></div>" +
+        '<div class="kpis">' +
+          '<button type="button" class="kpi" data-act="goto-today"><span class="kpi-label">Heute</span><span class="kpi-value">' + goal[0] + '</span><span class="kpi-sub">' + goal[1] + "</span></button>" +
+          '<button type="button" class="kpi" data-act="setup"><span class="kpi-label">Prüfung</span><span class="kpi-value">' + exam[0] + '</span><span class="kpi-sub">' + exam[1] + "</span></button>" +
+          '<button type="button" class="kpi" data-act="due"' + (due ? "" : " disabled") + '><span class="kpi-label">Wiederholen</span><span class="kpi-value">' + due + '</span><span class="kpi-sub">' + (due ? (due === 1 ? "Frage fällig" : "Fragen fällig") : "nichts fällig") + "</span></button>" +
+          '<div class="kpi"><span class="kpi-label">Serie</span><span class="kpi-value">' + plural(run, "Tag", "Tage") + '</span><span class="dots" role="img" aria-label="Lerntage der letzten 7 Tage">' + dots + "</span></div>" +
+        "</div>" +
+        '<div class="cta"><button type="button" class="primary" id="mainCta" data-act="cta-' + cta[0] + '">' + icon("play") + "<span>" + esc(cta[1]) + "<small>" + esc(cta[2]) + "</small></span></button>" +
+          '<button type="button" class="sm" id="weakBtn" data-act="weak"' + (weak ? "" : " disabled") + ">Schwächen trainieren" + (weak ? " (" + weak + ")" : "") + '</button><button type="button" class="sm" data-act="goto-build">Eigene Abfrage</button></div>';
+
+      var open = S.round && !S.round.done;
+      $("sessionCount").hidden = !open;
+      $("sessionCount").textContent = open ? S.round.ids.length - Object.keys(S.round.answers).length : "";
+    }
+
+    /* ======================= Lernplan: Oberfläche ======================= */
+    function fmtDate(iso) { var p = iso.split("-"); return Number(p[2]) + "." + Number(p[1]) + "." + p[0]; }
+    function fmtDay(iso) { var p = iso.split("-"); return Number(p[2]) + "." + Number(p[1]) + "."; }
+    function fmtMin(min) {
+      var h = Math.floor(min / 60), m = Math.round(min % 60);
+      return (h ? h + " h" : "") + (h && m ? " " : "") + (m || !h ? m + " min" : "");
+    }
+    function fmtH(min) { return (Math.round(min / 6) / 10).toLocaleString("de-DE"); }
+    function monday(iso) { return addDays(iso, -weekdayOf(iso)); }
+    function lessonDone(id) { return Boolean(hubLessons && hubLessons[id] && hubLessons[id].done); }
+    function isExercise(l) { return l.id.indexOf("ue") === 0; }
+    function planLessons() {
+      return LESSONS.filter(function (l) { return $("planExercises").checked || !isExercise(l); });
+    }
+
+    /** Noch offene Minuten je Lektion: Schätzung minus bereits abgehakte Einheiten */
+    function remaining(l) {
+      var spent = { lernen: 0, abfragen: 0 };
+      Object.keys(S.log).forEach(function (k) {
+        if (S.log[k].l === l.id) spent[S.log[k].k] += S.log[k].m;
+      });
+      return {
+        lesson: l.id,
+        learn: lessonDone(l.id) ? 0 : Math.max(0, l.learn - spent.lernen),
+        quiz: Math.max(0, QUIZ_MIN - spent.abfragen)
+      };
+    }
+    function readInputs() {
+      return {
+        today: todayIso(),
+        exam: $("planExam").value,
+        weekdays: WD.map(function (_d, i) { return $("wd" + i).checked; }),
+        parallel: Math.max(1, Math.min(4, Number($("planParallel").value) || 1)),
+        hours: Math.max(1, Math.min(12, Number($("planHours").value) || 6)),
+        tasks: planLessons().map(remaining)
+      };
+    }
+    function snapshotPlan() {
+      return { plan: clone(S.plan), log: clone(S.log), inputs: S.inputs };
+    }
+    function restorePlan(snap) {
+      S.plan = snap.plan; S.log = snap.log;
+      api.set("plan_log", S.log);
+      if (snap.inputs) writeInputs(snap.inputs);
+      savePlan();
+    }
+    function inputState() {
+      var out = {};
+      [].forEach.call(document.querySelectorAll("#planForm [data-persist]"), function (el) { out[el.id] = el.type === "checkbox" ? el.checked : el.value; });
+      return out;
+    }
+    function writeInputs(values) {
+      Object.keys(values).forEach(function (id) {
+        var el = $(id);
+        if (el.type === "checkbox") el.checked = values[id]; else el.value = values[id];
+        api.set(el.getAttribute("data-persist"), values[id]);
+      });
+      S.inputs = values;
+    }
+    function savePlan() {
+      api.set("plan_data", S.plan);
+      renderPlan(); renderDash(); publishPlan();
+    }
+    function recalc() {
+      var before = snapshotPlan(), manual = S.plan && S.plan.manual;
+      var plan = buildPlan(readInputs());
+      if (!plan.error) {
+        plan.id = (api.get("plan_seq", 0) || 0) + 1;
+        plan.exercises = $("planExercises").checked;
+        api.set("plan_seq", plan.id);
+        plan.days.forEach(function (d, i) { d.units.forEach(function (u, j) { u.key = plan.id + "-" + i + "-" + j; }); });
+      }
+      S.plan = plan;
+      S.week = null;
+      S.inputs = inputState();
+      savePlan();
+      if (manual) snack("Plan neu verteilt. Deine eigenen Verschiebungen sind weg.", function () { restorePlan(before); });
+    }
+
+    function unitDone(u) { return Boolean(S.log[u.key]) || (u.kind === "lernen" && lessonDone(u.lesson)); }
+    function unitText(u) {
+      if (u.kind === "wiederholen") return "Wiederholung & Puffer";
+      return short(u.lesson) + " " + u.kind + (u.parts > 1 ? " (Teil " + u.part + "/" + u.parts + ")" : "");
+    }
+    function publishPlan() {
+      var p = S.plan;
+      send({
+        type: "schedule:publish",
+        schedule: !p || p.error ? null : {
+          exam: p.exam,
+          days: p.days.map(function (d) {
+            return { date: d.date, items: d.units.map(function (u) { return { lesson: u.lesson, kind: u.kind, text: unitText(u), done: unitDone(u) }; }) };
+          })
+        }
+      });
+    }
+    function planUnits() {
+      return !S.plan || S.plan.error ? [] : S.plan.days.reduce(function (all, d) { return all.concat(d.units); }, []);
+    }
+    function findUnit(key) { return planUnits().filter(function (u) { return u.key === key; })[0]; }
+    function dayOf(key) {
+      return S.plan.days.filter(function (d) { return d.units.some(function (u) { return u.key === key; }); })[0];
+    }
+
+    function markLesson(id, done) {
+      if (!hubLessons || !hubLessons[id]) return;
+      hubLessons[id].done = done;
+      send({ type: "progress:set", lessonId: id, done: done });
+    }
+    function toggleUnit(key, checked) {
+      var units = planUnits(), u = findUnit(key);
+      if (!u) return;
+      var siblings = units.filter(function (x) { return x.lesson === u.lesson && x.kind === u.kind; });
+      function log(x) { S.log[x.key] = { l: x.lesson, k: x.kind, m: x.min }; }
+      var tellHub = null;
+      if (checked) {
+        log(u);
+        markActive();
+        if (u.kind === "lernen" && siblings.every(unitDone)) tellHub = true;
+      } else {
+        // War die ganze Lektion fertig, bleiben die übrigen Teile abgehakt
+        if (u.kind === "lernen" && lessonDone(u.lesson)) { siblings.forEach(log); tellHub = false; }
+        delete S.log[key];
+      }
+      api.set("plan_log", S.log);
+      if (tellHub !== null) markLesson(u.lesson, tellHub);
+      savePlan();
+    }
+
+    function canDrop(date) { return S.plan && date >= todayIso() && date < S.plan.exam; }
+    function moveUnit(key, date) {
+      var u = findUnit(key), from = u && dayOf(key);
+      if (!u || !canDrop(date) || from.date === date) return;
+      var before = snapshotPlan();
+      from.units = from.units.filter(function (x) { return x !== u; });
+      var to = S.plan.days.filter(function (d) { return d.date === date; })[0];
+      if (!to) {
+        to = { date: date, units: [] };
+        S.plan.days.push(to);
+        S.plan.days.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+      }
+      to.units.push(u);
+      S.plan.manual = true;
+      S.week = monday(date);
+      savePlan();
+      snack(unitText(u) + " liegt jetzt am " + WD[weekdayOf(date)] + ", " + fmtDay(date), function () { S.week = monday(from.date); restorePlan(before); });
+    }
+    /** Nächster Lerntag ab morgen, an dem die Einheit noch ins Zeitbudget passt */
+    function nextFreeDay(min) {
+      return S.plan.days.filter(function (d) {
+        return d.date > todayIso() && !d.buffer && d.units.reduce(function (s, u) { return s + u.min; }, 0) + min <= S.plan.cap;
+      })[0];
+    }
+
+    function unitCard(u, late) {
+      var done = unitDone(u), name = u.kind === "wiederholen" ? "Puffer" : short(u.lesson);
+      var sub = (u.kind === "wiederholen" ? "Wiederholen" : u.kind === "lernen" ? "Lernen" : "Abfragen") + (u.parts > 1 ? " " + u.part + "/" + u.parts : "") + " · " + fmtMin(u.min);
+      return '<div class="unit k-' + u.kind + (done ? " is-done" : "") + (late ? " is-late" : "") + '" data-key="' + u.key + '">' +
+        '<input type="checkbox" data-unit="' + u.key + '" aria-label="' + esc(unitText(u)) + ' erledigt"' + (done ? " checked" : "") + ">" +
+        '<button type="button" data-act="unit" title="' + esc(u.lesson ? lesson(u.lesson).title : "Gemischte Abfrage, Schwächen, Liegengebliebenes") + '"><strong>' + name + "</strong><small>" + sub + "</small></button></div>";
+    }
+    function loadOf(d) {
+      var s = { lernen: 0, abfragen: 0, wiederholen: 0, sum: 0 };
+      d.units.forEach(function (u) { s[u.kind] += u.min; s.sum += u.min; });
+      return s;
+    }
+    var KINDS = [["lernen", "c-learn"], ["abfragen", "c-quiz"], ["wiederholen", "c-rest"]];
+
+    function renderPlan() {
+      var input = readInputs(), share = Math.max(15, Math.round(input.hours * 60 / input.parallel));
+      $("parallelOut").textContent = "1/" + input.parallel;
+      $("planParallel").setAttribute("aria-valuetext", "1/" + input.parallel + " des Lerntags");
+      $("parallelHint").textContent = (input.parallel === 1 ? "Nur dieser Kurs" : input.parallel + " Prüfungen oder Projekte parallel") + ": " + fmtMin(share) + " pro Lerntag.";
+      $("hoursOut").textContent = fmtH(input.hours * 60) + " h";
+      $("planExam").min = addDays(input.today, 1);
+      $("exercisesField").hidden = !LESSONS.some(isExercise);
+
+      var p = S.plan, today = todayIso(), ready = p && !p.error, over = ready && today >= p.exam;
+      var settings = S.settings || !ready;
+      $("planForm").hidden = !settings;
+      $("plan").classList.toggle("with-settings", settings);
+      if (!ready) {
+        $("planMain").innerHTML = '<div class="panel empty">' + (p && $("planExam").value ? "<h2>So geht der Plan nicht auf</h2><p>" + esc(p.error) + "</p>" :
+          "<h2>Wann ist deine Prüfung?</h2><p>Trage das Datum ein. Der Stoff wird dann auf deine Lerntage verteilt, der letzte bleibt als Puffer frei.</p>") +
+          '<button type="button" class="primary" data-act="setup">Prüfungsdatum eintragen</button></div>';
+        return;
+      }
+
+      var units = planUnits().filter(function (u) { return u.kind !== "wiederholen"; });
+      var late = p.days.filter(function (d) { return d.date < today && !d.buffer; })
+        .reduce(function (all, d) { return all.concat(d.units.filter(function (u) { return !unitDone(u); })); }, []);
+      // Offener Stoff, der im gespeicherten Plan gar nicht vorkommt (z. B. „Fertig“ wieder aufgehoben)
+      var uncovered = embedded && !hubLessons ? [] : planLessons().filter(function (l) {
+        var r = remaining(l);
+        return (r.learn > 0 && !units.some(function (u) { return u.lesson === l.id && u.kind === "lernen"; })) ||
+               (r.quiz > 0 && !units.some(function (u) { return u.lesson === l.id && u.kind === "abfragen"; }));
+      });
+      var h = "";
+      if (over) h += '<div class="alert info"><p><strong>Der Prüfungstermin ist erreicht.</strong> Trage für einen neuen Plan ein neues Datum ein.</p></div>';
+      else {
+        if (late.length || uncovered.length) {
+          h += '<div class="alert" id="lateBox"><p><strong>' + (late.length ? plural(late.length, "Einheit ist", "Einheiten sind") + " überfällig" : "Nicht im Plan: " + uncovered.map(function (l) { return short(l.id); }).join(", ")) +
+            ".</strong>" + (late.length ? " Zieh sie auf einen Tag oder verteile alles neu." : " Verteile den offenen Stoff neu.") + '</p><button type="button" class="sm primary" data-act="replan">Ab heute neu verteilen</button>' +
+            (late.length ? '<div class="late-list">' + late.slice(0, 6).map(function (u) { return unitCard(u, true); }).join("") + (late.length > 6 ? '<span class="small-text">und ' + (late.length - 6) + " weitere</span>" : "") + "</div>" : "") + "</div>";
+        }
+        if (p.load > p.cap && !p.manual) {
+          h += '<div class="alert"><p><strong>Die Zeit reicht nicht ganz.</strong> ' + (p.missing ? "Es fehlen etwa " + fmtMin(p.missing) + ". " : "") +
+            "Volle Tage brauchen " + fmtMin(p.load) + " statt " + fmtMin(p.cap) + ". Nimm mehr Wochentage dazu oder erhöhe den Anteil.</p></div>";
+        }
+        if (!p.hasBuffer) h += '<div class="alert"><p><strong>Kein Puffertag möglich.</strong> Bis zur Prüfung gibt es nur einen Lerntag.</p></div>';
+      }
+
+      /* Wochenleiste */
+      var byDate = {}, first = monday(p.days[0].date), last = monday(p.exam), weeks = [], top = p.cap;
+      p.days.forEach(function (d) { byDate[d.date] = d; top = Math.max(top, loadOf(d).sum); });
+      for (var w = first; w <= last; w = addDays(w, 7)) weeks.push(w);
+      if (!S.week || S.week < first || S.week > last) S.week = monday(today) < first ? first : monday(today) > last ? last : monday(today);
+      h += '<div class="weeks" id="weeks" role="group" aria-label="Wochen bis zur Prüfung">' + weeks.map(function (mon) {
+        var n = 0, ok = 0, bars = "";
+        for (var i = 0; i < 7; i++) {
+          var iso = addDays(mon, i), d = byDate[iso], s = d && loadOf(d);
+          if (d) { n += d.units.length; ok += d.units.filter(unitDone).length; }
+          bars += "<span" + (iso === p.exam ? ' class="exam"' : d && d.units.length && d.units.every(unitDone) ? ' class="is-done"' : "") + ">" + (s ? KINDS.map(function (k) {
+            return s[k[0]] ? '<i class="' + k[1] + '" style="height:' + (s[k[0]] / top * 88).toFixed(1) + '%"></i>' : "";
+          }).join("") : "") + "</span>";
+        }
+        return '<button type="button" class="week" data-week="' + mon + '" aria-pressed="' + (mon === S.week) + '" aria-label="Woche ab ' + fmtDate(mon) + ", " + ok + " von " + n + ' Einheiten erledigt"><span class="week-bars" aria-hidden="true">' + bars +
+          '</span><span class="week-label"><span>' + fmtDay(mon) + '</span><span class="muted">' + ok + "/" + n + "</span></span></button>";
+      }).join("") + "</div>";
+
+      /* Gewählte Woche */
+      var at = weeks.indexOf(S.week), doneAll = units.filter(unitDone).length;
+      h += '<div class="row spread"><div class="row"><button type="button" class="icon-only" data-act="week-prev" aria-label="Vorige Woche"' + (at <= 0 ? " disabled" : "") + ">" + icon("left") + '</button><h2 id="weekTitle">' + fmtDay(S.week) + " bis " + fmtDay(addDays(S.week, 6)) +
+        '</h2><button type="button" class="icon-only" data-act="week-next" aria-label="Nächste Woche"' + (at >= weeks.length - 1 ? " disabled" : "") + ">" + icon("right") + "</button>" +
+        (S.week !== monday(today) && weeks.indexOf(monday(today)) !== -1 ? '<button type="button" class="sm" data-act="goto-today">Diese Woche</button>' : "") +
+        '</div><div class="row"><span class="small-text">' + doneAll + " von " + units.length + ' Einheiten erledigt</span><button type="button" class="sm" id="settingsBtn" data-act="settings" aria-expanded="' + settings + '" aria-controls="planForm">' + (settings ? "Einstellungen ausblenden" : "Plan anpassen") + "</button></div></div>";
+      h += '<div class="board" id="board">';
+      for (var i = 0; i < 7; i++) {
+        var iso = addDays(S.week, i), d = byDate[iso], s = d ? loadOf(d) : null, exam = iso === p.exam, has = d && d.units.length > 0;
+        var tag = exam ? "Prüfung" : iso === today ? "Heute" : d && d.buffer ? "Puffer" : !d && iso < p.exam ? "frei" : "";
+        h += '<div class="day' + (exam ? " is-exam" : "") + (iso === today ? " is-today" : "") + (iso < today ? " is-past" : "") + (!d && !exam ? " is-off" : "") + (has ? "" : " is-empty") + '" data-date="' + iso + '" role="group" aria-label="' + WD[i] + ", " + fmtDate(iso) + (tag ? ", " + tag : "") + '">' +
+          '<div class="day-head"><span><strong>' + WD[i] + "</strong> " + fmtDay(iso) + '</span><span class="muted">' + tag + "</span></div>";
+        if (has) {
+          var scale = Math.max(p.cap, s.sum);
+          h += '<div class="load" title="Lernen ' + fmtMin(s.lernen) + ", Abfragen " + fmtMin(s.abfragen) + (s.wiederholen ? ", Puffer " + fmtMin(s.wiederholen) : "") + '. Tagesbudget ' + fmtMin(p.cap) + '"><div class="load-bar">' + KINDS.map(function (k) {
+            return s[k[0]] ? '<i class="' + k[1] + '" style="width:calc(' + (s[k[0]] / scale * 100).toFixed(1) + '% - 1px)"></i>' : "";
+          }).join("") + (s.sum > p.cap ? '<b style="left:' + (p.cap / scale * 100).toFixed(1) + '%"></b>' : "") + '</div><span class="load-text' + (s.sum > p.cap ? " over" : "") + '">' + (s.sum > p.cap ? "Zu voll: " : "") + fmtH(s.sum) + " von " + fmtH(p.cap) + " h</span></div>";
+        }
+        h += '<div class="units">' + (has ? d.units.map(function (u) { return unitCard(u, iso < today && !d.buffer && !unitDone(u)); }).join("") : exam ? "<strong>Viel Erfolg!</strong>" : "") + "</div></div>";
+      }
+      h += '</div><div class="legend"><span><i class="c-learn"></i>Lernen</span><span><i class="c-quiz"></i>Abfragen</span><span><i class="c-rest"></i>Puffer</span><span>Einheit ziehen oder antippen, um sie zu verschieben. Lernzeiten sind Schätzwerte.</span></div>';
+
+      // Fokus und Position der Wochenleiste beim Neuzeichnen behalten
+      var act = document.activeElement, keep = null, sx = $("weeks") ? $("weeks").scrollLeft : null;
+      if (act && $("planMain").contains(act)) {
+        keep = act.id ? "#" + act.id : act.dataset.unit ? '#board [data-unit="' + act.dataset.unit + '"]' : act.dataset.week ? '[data-week="' + S.week + '"]' : act.dataset.act ? '#planMain [data-act="' + act.dataset.act + '"]' : null;
+      }
+      $("planMain").innerHTML = h;
+      if (sx !== null) $("weeks").scrollLeft = sx;
+      var el = keep && document.querySelector(keep);
+      if (el) el.focus({ preventScroll: true });
+    }
+    function scrollWeeks() {
+      var box = $("weeks"), sel = box && box.querySelector('[aria-pressed="true"]');
+      if (!sel) return;
+      var a = sel.getBoundingClientRect(), b = box.getBoundingClientRect();
+      if (a.left < b.left || a.right > b.right) box.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+    }
+    function setWeek(iso) { S.week = iso; renderPlan(); scrollWeeks(); }
+
+    function unitSheet(key) {
+      var u = findUnit(key);
+      if (!u) return;
+      var d = dayOf(key), done = unitDone(u), today = todayIso(), l = u.lesson && lesson(u.lesson), free = nextFreeDay(u.min);
+      var targets = [["Heute", today], ["Morgen", addDays(today, 1)]].concat(free ? [["Nächster Tag mit Platz (" + WD[weekdayOf(free.date)] + ", " + fmtDay(free.date) + ")", free.date]] : [])
+        .filter(function (t, i, all) { return canDrop(t[1]) && t[1] !== d.date && all.findIndex(function (x) { return x[1] === t[1]; }) === i; });
+      openSheet('<div class="row spread"><h2>' + esc(l ? l.title : "Wiederholung & Puffer") + '</h2><button type="button" class="icon-only ghost" data-act="close" aria-label="Schließen">' + icon("x") + "</button></div>" +
+        '<p class="small-text">' + (u.kind === "lernen" ? "Lernen" : u.kind === "abfragen" ? "Abfragen" : "Gemischte Abfrage, Schwächen, Liegengebliebenes") + (u.parts > 1 ? ", Teil " + u.part + " von " + u.parts : "") + " · " + fmtMin(u.min) + " · " + WD[weekdayOf(d.date)] + ", " + fmtDate(d.date) + "</p>" +
+        '<div class="row"><button type="button" class="primary" data-act="unit-start" data-key="' + key + '">' + icon("play") + (u.kind === "lernen" ? "Lektion öffnen" : "Abfrage starten") + '</button><button type="button" data-act="unit-done" data-key="' + key + '">' + (done ? "Wieder öffnen" : "Als erledigt abhaken") + "</button></div>" +
+        (done ? "" : '<h3>Verschieben auf</h3><div class="row">' + targets.map(function (t) { return '<button type="button" class="sm" data-act="unit-move" data-key="' + key + '" data-to="' + t[1] + '">' + esc(t[0]) + "</button>"; }).join("") + "</div>" +
+          '<div><label class="note-label" for="moveDate">Anderer Tag</label><input type="date" id="moveDate" data-key="' + key + '" min="' + today + '" max="' + addDays(S.plan.exam, -1) + '" value="' + (d.date >= today ? d.date : "") + '"></div>'));
+    }
+    function openLesson(id) {
+      if (embedded) {
+        if (hubLessons && !hubLessons[id]) { snack(short(id) + " ist in diesem Hub nicht als Tab eingetragen."); return; }
+        send({ type: "tab:open", tabId: id });
+      } else window.open(lesson(id).src, "_blank");
+    }
+    function startUnit(u) {
+      if (u.kind === "lernen") openLesson(u.lesson);
+      else if (u.kind === "abfragen") startRound(order(questionsOf(u.lesson)), { label: lesson(u.lesson).title, unit: u.key });
+      else startRound(pick(QUESTIONS, 20), { label: "Gemischte Wiederholung", unit: u.key });
+    }
+
+    /* ---------- Einheiten mit der Maus ziehen (Touch: antippen) ---------- */
+    var drag = null;
+    function dropTarget(x, y) {
+      var el = document.elementFromPoint(x, y);
+      return { day: el && el.closest(".day[data-date]"), week: el && el.closest(".week") };
+    }
+    function endDrag() {
+      if (!drag) return;
+      clearTimeout(drag.timer);
+      if (drag.ghost) drag.ghost.remove();
+      document.body.classList.remove("is-dragging");
+      [].forEach.call(document.querySelectorAll(".is-drop"), function (el) { el.classList.remove("is-drop"); });
+      drag = null;
+    }
+    $("planMain").addEventListener("pointerdown", function (e) {
+      var card = e.target.closest(".unit");
+      if (!card || e.button !== 0 || e.pointerType === "touch" || e.target.tagName === "INPUT") return;
+      drag = { key: card.dataset.key, x: e.clientX, y: e.clientY, id: e.pointerId, html: card.outerHTML };
+    });
+    window.addEventListener("pointermove", function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag.ghost) {
+        if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 7) return;
+        var box = document.createElement("div");
+        box.innerHTML = drag.html;
+        drag.ghost = box.firstChild;
+        drag.ghost.classList.add("ghost-card");
+        document.body.appendChild(drag.ghost);
+        document.body.classList.add("is-dragging");
+        try { $("planMain").setPointerCapture(e.pointerId); } catch (_err) {}
+      }
+      e.preventDefault();
+      drag.ghost.style.left = Math.min(e.clientX + 6, window.innerWidth - 160) + "px";
+      drag.ghost.style.top = (e.clientY + 6) + "px";
+      if (e.clientY < 40) window.scrollBy(0, -12); else if (e.clientY > window.innerHeight - 40) window.scrollBy(0, 12);
+      var t = dropTarget(e.clientX, e.clientY);
+      [].forEach.call(document.querySelectorAll(".is-drop"), function (el) { el.classList.remove("is-drop"); });
+      if (t.day && canDrop(t.day.dataset.date)) t.day.classList.add("is-drop");
+      // Über einer Woche kurz warten: diese Woche aufschlagen
+      var wk = t.week && t.week.dataset.week;
+      if (wk !== drag.week) {
+        clearTimeout(drag.timer);
+        drag.week = wk;
+        if (wk && wk !== S.week) drag.timer = setTimeout(function () { setWeek(wk); }, 350);
+      }
+    });
+    window.addEventListener("pointerup", function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var moved = Boolean(drag.ghost), key = drag.key, t = moved && dropTarget(e.clientX, e.clientY);
+      endDrag();
+      if (!moved) return;
+      S.dragged = true; // den folgenden Klick nicht als Antippen werten
+      setTimeout(function () { S.dragged = false; }, 0);
+      if (t.day) moveUnit(key, t.day.dataset.date);
+    });
+    window.addEventListener("pointercancel", endDrag);
+
+    /* ======================= Abfrage erstellen ======================= */
+    function matches(q) {
+      return S.topics.indexOf(q.t) !== -1 && S.levels.indexOf(q.l) !== -1 && (S.tech === "all" || S.tech === q.k);
+    }
+    function shuffled(list) {
+      var out = list.slice();
+      for (var i = out.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1)), x = out[i];
+        out[i] = out[j]; out[j] = x;
+      }
+      return out;
+    }
+    function order(list) {
+      return S.shuffle ? shuffled(list) : list.slice().sort(function (a, b) { return QUESTIONS.indexOf(a) - QUESTIONS.indexOf(b); });
+    }
+    /** n Fragen auswählen: erst schwache, dann neue, dann fällige, dann sichere (0 = alle) */
+    function pick(pool, n) {
+      function rank(q) { return isWeak(q) ? 0 : !S.results[q.id] ? 1 : isDue(q) ? 2 : 3; }
+      if (!n || pool.length <= n) return order(pool);
+      return order(shuffled(pool).sort(function (a, b) { return rank(a) - rank(b); }).slice(0, n));
+    }
+    function meter(v) { return '<span class="meter"><i style="--v:' + Math.round(v * 100) + '%"></i>' + pctText(v) + "</span>"; }
+    function picks(name, items, type) {
+      return items.map(function (x) {
+        return '<label class="pick"><input type="' + type + '" name="' + name + '" value="' + x.v + '"' + (x.on ? " checked" : "") + "><span>" + x.html + "</span></label>";
+      }).join("");
+    }
+    function renderBuilder() {
+      $("topicPicks").innerHTML = picks("topic", LESSONS.map(function (l) {
+        var qs = questionsOf(l.id), s = short(l.id), ln = longName(l.id);
+        return { v: l.id, on: S.topics.indexOf(l.id) !== -1, html: (s ? "<b>" + esc(s) + "</b>" : "") + "<em" + (s ? "" : ' style="grid-column:1/-1"') + ">" + esc(ln) + "</em>" + meter(mastery(qs)) };
+      }), "checkbox");
+      $("levelPicks").innerHTML = picks("level", [1, 2, 3].map(function (n) { return { v: n, on: S.levels.indexOf(n) !== -1, html: esc(LEVELS[n]) }; }), "checkbox");
+      $("countPicks").innerHTML = picks("count", COUNTS.map(function (n) { return { v: n, on: S.count === n, html: n || "Alle" }; }), "radio");
+      $("techPicks").innerHTML = picks("tech", Object.keys(TECHS).map(function (k) { return { v: k, on: S.tech === k, html: esc(TECHS[k]) }; }), "radio");
+      $("modePicks").innerHTML = picks("mode", Object.keys(MODES).map(function (k) { return { v: k, on: S.mode === k, html: "<b>" + MODES[k].label + "</b><small>" + MODES[k].text + "</small>" }; }), "radio");
+      $("shuffleBox").checked = Boolean(S.shuffle);
+      renderLaunch();
+    }
+    function budget(qs) { return qs.reduce(function (s, q) { return s + SECONDS[q.k]; }, 0); }
+    function renderLaunch() {
+      var pool = QUESTIONS.filter(matches), n = S.count ? Math.min(S.count, pool.length) : pool.length;
+      var mins = pool.length ? Math.max(1, Math.round(budget(pool) / pool.length * n / 60)) : 0;
+      $("launchInfo").innerHTML = '<p class="launch-num">' + n + '</p><p class="small-text">' + (n === 1 ? "Frage" : "Fragen") + (n ? ", etwa " + mins + " min" : "") + '</p><ul style="margin-top:12px"><li>' +
+        plural(S.topics.length, "Thema", "Themen") + " gewählt</li><li>" + pool.length + " passende Fragen im Pool</li><li>" + MODES[S.mode].label + "</li>" +
+        (n && n < pool.length ? "<li>Schwache und neue Fragen kommen zuerst</li>" : "") + (!pool.length ? "<li><strong>Keine Frage passt. Wähle mehr Themen oder einen anderen Filter.</strong></li>" : "") + "</ul>";
+      $("startBtn").disabled = !n;
+    }
+    function setTopics(ids) { S.topics = ids; api.set("tr_topics", ids); renderBuilder(); }
+
+    /* ======================= Aktive Session ======================= */
+    function startRound(list, opt) {
+      if (!list.length) return;
+      opt = opt || {};
+      var before = S.round;
+      S.round = { ids: list.map(function (q) { return q.id; }), idx: 0, answers: {}, shown: {}, secs: 0, mode: opt.mode || "instant", label: opt.label || "Eigene Abfrage", unit: opt.unit || null };
+      saveRound();
+      show("session");
+      renderStage("in");
+      renderDash();
+      focusCard();
+      if (before && !before.done && Object.keys(before.answers).length) {
+        snack("Die angefangene Session wurde ersetzt.", function () { S.round = before; saveRound(); renderAll(); });
+      }
+    }
+    function startBuilt() { startRound(pick(QUESTIONS.filter(matches), S.count), { mode: S.mode }); }
+    function startTopic(id, level) {
+      var qs = questionsOf(id).filter(function (q) { return !level || q.l === level; });
+      startRound(order(qs), { label: lesson(id).title + (level ? " · " + LEVELS[level] : "") });
+    }
+    function startWeak() { startRound(order(QUESTIONS.filter(isWeak)), { label: "Schwächen trainieren" }); }
+    function startDue() { startRound(order(QUESTIONS.filter(isDue)), { label: "Fällige Wiederholungen" }); }
+    function saveRound() { api.set("tr_round", S.round); }
+    function current() { return byId(QUESTIONS, S.round.ids[S.round.idx]); }
+    function pause() { show(S.back || "plan"); renderAll(); }
+
+    function norm(s) {
+      return String(s).toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]/g, "");
+    }
+    function closeEnough(a, b) { // ein Tippfehler ist bei längeren Wörtern erlaubt
+      if (a === b) return true;
+      if (b.length < 6 || Math.abs(a.length - b.length) > 1) return false;
+      var i = 0;
+      while (i < a.length && a[i] === b[i]) i++;
+      return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
+    }
+    function rightIndex(q) { return q.k === "mc" ? q.a : q.a ? 0 : 1; }
+    function optionsOf(q) { return q.k === "mc" ? q.o : ["Wahr", "Falsch"]; }
+    function grade(q, given) {
+      if (q.k === "cloze") return norm(given) && q.a.some(function (a) { return closeEnough(norm(given), norm(a)); }) ? "ok" : "wrong";
+      return given === rightIndex(q) ? "ok" : "wrong";
+    }
+
+    /** Antwort im Lernmodus: sofort werten */
+    function answer(given, result) {
+      var q = current();
+      S.round.answers[q.id] = { given: given, result: result };
+      record(q.id, result);
+      saveRound();
+      if (q.k === "open") { step(1); return; }
+      renderStage();
+      renderDash();
+      var next = $("nextBtn");
+      if (next) next.focus({ preventScroll: true });
+    }
+    /** Antwort in der Prüfung: nur merken */
+    function keep(given) {
+      var q = current();
+      if (given === "" || given === null) delete S.round.answers[q.id];
+      else S.round.answers[q.id] = { given: given, result: null };
+      saveRound();
+    }
+    function choose(i) {
+      var q = current();
+      if (q.k !== "mc" && q.k !== "tf") return;
+      if (i >= optionsOf(q).length) return;
+      if (S.round.mode === "exam") { keep(i); renderStage(); focusCard(); }
+      else if (!S.round.answers[q.id]) answer(i, grade(q, i));
+    }
+    function step(delta) {
+      var to = S.round.idx + delta;
+      if (to < 0) return;
+      if (to >= S.round.ids.length) { finish(); return; }
+      S.round.idx = to;
+      saveRound();
+      renderStage("in");
+      renderDash();
+      window.scrollTo(0, 0);
+      focusCard();
+    }
+    function reveal() {
+      S.round.shown[current().id] = true;
+      saveRound();
+      renderStage("flip");
+      focusCard();
+    }
+    function finish(sure) {
+      var r = S.round, open = r.ids.filter(function (id) { return !r.answers[id]; }).length;
+      if (r.mode === "exam" && open && !sure) {
+        openSheet("<h2>Jetzt abgeben?</h2><p>" + plural(open, "Frage ist", "Fragen sind") + ' noch offen. Offene Fragen zählen als falsch.</p><div class="row"><button type="button" class="primary" data-act="submit">Abgeben</button><button type="button" data-act="close">Weiter bearbeiten</button></div>');
+        return;
+      }
+      if (r.mode === "exam") {
+        r.ids.forEach(function (id) {
+          var q = byId(QUESTIONS, id), a = r.answers[id];
+          if (!a) r.answers[id] = { given: null, result: "wrong", skipped: true };
+          else if (q.k !== "open") a.result = grade(q, a.given);
+          if (r.answers[id].result) record(id, r.answers[id].result);
+        });
+      }
+      r.done = true;
+      saveRound();
+      var u = r.unit && findUnit(r.unit);
+      if (u && !unitDone(u) && (r.mode === "exam" || !open)) {
+        toggleUnit(u.key, true);
+        snack(unitText(u) + " ist im Plan abgehakt.", function () { toggleUnit(u.key, false); });
+      }
+      renderAll();
+      window.scrollTo(0, 0);
+      focusCard();
+    }
+    /** Hauptknopf (auch Enter und Leertaste) */
+    function primary() {
+      var q = current(), r = S.round;
+      if (r.mode === "exam" || r.answers[q.id]) step(1);
+      else if (q.k === "cloze") checkCloze();
+      else if (q.k === "open" && !r.shown[q.id]) reveal();
+    }
+    function checkCloze() {
+      var v = $("clozeInput").value;
+      if (S.round.mode === "exam") { step(1); return; }
+      if (!norm(v)) { $("clozeHint").textContent = "Tippe erst eine Antwort ein oder wähle „Auflösen“."; $("clozeInput").focus(); return; }
+      answer(v, grade(current(), v));
+    }
+    function focusCard() {
+      if (S.view !== "session") return;
+      var input = $("clozeInput"), coarse = window.matchMedia("(pointer: coarse)").matches;
+      var el = input && !input.disabled && !coarse ? input : $("stage").querySelector(".question, .result-title");
+      if (el) el.focus({ preventScroll: true });
+    }
+
+    function badges(q) {
+      return '<div class="badges"><span class="badge">' + esc(lesson(q.t).title) + '</span><span class="badge">' + esc(LEVELS[q.l]) + '</span><span class="badge">' + esc(TECHS[q.k]) + "</span></div>";
+    }
+    function steps(q) { return '<div class="feedback solution"><strong>Musterlösung</strong><ol>' + q.s.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ol></div>"; }
+    function rates(q, result, where) {
+      return '<div class="rates">' + Object.keys(RESULTS).map(function (k, i) {
+        return '<button type="button" class="rate-' + k + '" data-rate="' + k + '" data-q="' + q.id + '" aria-pressed="' + (result === k) + '">' + (where === "stage" ? "<kbd>" + (i + 1) + "</kbd>" : "") + RESULTS[k] + "</button>";
+      }).join("") + "</div>";
+    }
+    function clock(secs) { var s = Math.max(0, Math.round(secs)); return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2); }
+    function timeLeft() { return budget(S.round.ids.map(function (id) { return byId(QUESTIONS, id); })) - S.round.secs; }
+    function timerText() { var t = timeLeft(); return t > 0 ? clock(t) + " übrig" : "Zeit um"; }
+
+    function renderStage(anim) {
+      var box = $("stage"), r = S.round;
+      document.body.classList.toggle("focus", inFocus());
+      if (!r) {
+        var weak = QUESTIONS.filter(isWeak).length;
+        box.innerHTML = '<div class="panel empty"><h2>Gerade läuft keine Session</h2><p>Stell dir eine Abfrage zusammen oder starte direkt mit zehn gemischten Fragen.</p><div class="row"><button type="button" class="primary" data-act="quick">' + icon("play") + 'Schnelle Runde</button><button type="button" data-act="goto-build">Abfrage erstellen</button>' +
+          (weak ? '<button type="button" data-act="weak">Schwächen (' + weak + ")</button>" : "") + "</div></div>";
+        return;
+      }
+      if (r.done) { renderResult(box); return; }
+
+      var n = r.ids.length, q = current(), a = r.answers[q.id], exam = r.mode === "exam", last = r.idx === n - 1, shown = Boolean(r.shown[q.id]) || (a && !exam);
+      var h = '<div class="stage-top"><button type="button" class="ghost icon-only" data-act="pause" aria-label="Session pausieren" title="Pausieren (Esc)">' + icon("x") + "</button><p>" + esc(r.label || "Abfrage") + (exam ? ' · <span id="timer">' + timerText() + "</span>" : "") + "</p><strong>" + (r.idx + 1) + " / " + n + "</strong></div>" +
+        '<div class="segs" role="progressbar" aria-label="Fortschritt der Session" aria-valuemin="0" aria-valuemax="' + n + '" aria-valuenow="' + Object.keys(r.answers).length + '">' + r.ids.map(function (id, i) {
+          var x = r.answers[id];
+          return '<i class="' + (x ? (exam ? "given" : x.result) : "") + (i === r.idx ? " now" : "") + '"></i>';
+        }).join("") + "</div>";
+      h += '<article class="qcard' + (anim ? " " + anim : "") + '">' + badges(q) + '<h2 class="question" tabindex="-1">' + esc(q.q) + "</h2>";
+
+      var keys = [];
+      if (q.k === "mc" || q.k === "tf") {
+        var right = rightIndex(q);
+        h += '<div class="options' + (q.k === "tf" ? " two" : "") + '">' + optionsOf(q).map(function (o, i) {
+          var cls = "", mark = "<kbd>" + (i + 1) + "</kbd>";
+          if (exam) cls = a && a.given === i ? " is-picked" : "";
+          else if (a && i === right) { cls = " is-right"; mark = "<b>✓</b>"; }
+          else if (a && i === a.given) { cls = " is-wrong"; mark = "<b>✗</b>"; }
+          return '<button type="button" class="option' + cls + '" data-opt="' + i + '"' + (exam ? ' aria-pressed="' + Boolean(cls) + '"' : a ? " disabled" : "") + ">" + mark + "<span>" + esc(o) + "</span></button>";
+        }).join("") + "</div>";
+        if (exam || !a) keys.push("<kbd>1</kbd> bis <kbd>" + optionsOf(q).length + "</kbd> antworten");
+      } else if (q.k === "cloze") {
+        h += '<form class="cloze" id="clozeForm"><input type="text" id="clozeInput" aria-label="Fehlendes Wort" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Fehlendes Wort" value="' + esc(a ? a.given : "") + '"' + (a && !exam ? " disabled" : "") + '><p class="small-text" id="clozeHint" role="status"></p></form>';
+      } else {
+        h += '<div><label class="note-label" for="openNote">Deine Antwort in Stichworten' + (exam ? "" : " (optional)") + '</label><textarea id="openNote" rows="3">' + esc(exam ? (a ? a.given : "") : api.get("note_" + q.id, "")) + "</textarea></div>";
+        if (shown && !exam) h += steps(q) + '<div><p class="note-label">Wie gut wusstest du es?</p>' + rates(q, a && a.result, "stage") + "</div>";
+        if (!exam) keys.push(shown ? "<kbd>1</kbd> bis <kbd>3</kbd> bewerten" : "<kbd>Leertaste</kbd> Lösung zeigen");
+      }
+      if (a && !exam && q.k !== "open") {
+        h += '<div class="feedback fb-' + a.result + '" role="status"><strong>' + (a.result === "ok" ? "✓ Richtig" : a.result === "unsure" ? "Lösung: " + esc(q.a[0]) : "✗ Nicht richtig" + (q.k === "cloze" ? ", gesucht war: " + esc(q.a[0]) : "")) + "</strong><p>" + esc(q.w) + "</p></div>";
+      }
+      h += "</article>";
+
+      var next = last ? (exam ? "Abgeben" : "Auswertung") : "Weiter";
+      h += '<div class="stage-nav"><button type="button" data-act="prev"' + (r.idx ? "" : " disabled") + ">" + icon("left") + "Zurück</button>" + '<div class="row">';
+      if (exam || a) h += '<button type="button" class="primary" id="nextBtn" data-act="next">' + next + "</button>";
+      else {
+        h += '<button type="button" class="ghost" data-act="skip">' + (last ? "Ohne Antwort beenden" : "Überspringen") + "</button>";
+        if (q.k === "cloze") h += '<button type="button" data-act="solve">Auflösen</button><button type="button" class="primary" data-act="check">Prüfen</button>';
+        else if (q.k === "open" && !shown) h += '<button type="button" class="primary" data-act="reveal">Lösung zeigen</button>';
+      }
+      if (exam || a || q.k === "cloze") keys.push("<kbd>Enter</kbd> " + (exam || a ? next.toLowerCase() : "prüfen"));
+      keys.push("<kbd>←</kbd> <kbd>→</kbd> blättern", "<kbd>Esc</kbd> pausieren");
+      h += '</div></div><p class="keys" aria-hidden="true"><span>' + keys.join("</span><span>") + "</span></p>";
+      box.innerHTML = h;
+    }
+
+    function renderResult(box) {
+      var r = S.round, c = { ok: 0, unsure: 0, wrong: 0, open: 0 }, n = r.ids.length;
+      var rows = r.ids.map(function (id) {
+        var a = r.answers[id], k = (a && a.result) || "open";
+        c[k]++;
+        return { q: byId(QUESTIONS, id), a: a, k: k };
+      });
+      var sorted = ["open", "wrong", "unsure", "ok"].reduce(function (all, k) { return all.concat(rows.filter(function (x) { return x.k === k; })); }, []);
+      var toRate = rows.filter(function (x) { return x.k === "open" && x.a; }).length, bad = c.wrong + c.unsure, score = c.ok / n;
+      var names = { ok: "gewusst", unsure: "unsicher", wrong: "falsch", open: toRate ? "zu bewerten" : "übersprungen" };
+      var opened = [].map.call(box.querySelectorAll("details[open]"), function (d) { return d.dataset.q; });
+      var topics = {};
+      rows.forEach(function (x) { var t = topics[x.q.t] = topics[x.q.t] || { n: 0, ok: 0 }; t.n++; if (x.k === "ok") t.ok++; });
+      box.innerHTML = '<div class="panel"><div class="result-top">' + ring(score, "Ergebnis " + pctText(score), true) + '<div><h2 class="result-title" tabindex="-1">' + c.ok + " von " + n + ' gewusst</h2><p class="small-text">' + esc(r.label || "Abfrage") + " · " + MODES[r.mode].label + (r.mode === "exam" ? " · " + clock(r.secs) + " min gebraucht" : "") + "</p>" +
+        '<div class="parts" aria-hidden="true">' + Object.keys(names).map(function (k) { return c[k] ? '<i class="p-' + k + '" style="flex:' + c[k] + '"></i>' : ""; }).join("") + '</div><div class="legend">' +
+        Object.keys(names).map(function (k) { return c[k] ? '<span><i class="p-' + k + '"></i>' + c[k] + " " + names[k] + "</span>" : ""; }).join("") + "</div></div></div>" +
+        (toRate ? '<div class="alert info" style="margin-top:14px"><p><strong>' + plural(toRate, "offene Antwort", "offene Antworten") + " selbst bewerten.</strong> Vergleiche unten mit der Musterlösung, erst dann steht dein Ergebnis fest.</p></div>" : "") +
+        '<div class="row" style="margin-top:16px">' + (bad ? '<button type="button" class="primary" data-act="again-bad">' + icon("play") + plural(bad, "Schwäche", "Schwächen") + " wiederholen</button>" : "") +
+        '<button type="button" data-act="again"' + (bad ? "" : ' class="primary"') + '>Gleiche Runde nochmal</button><button type="button" data-act="goto-build">Neue Abfrage</button></div></div>' +
+        '<div class="panel"><h2 style="margin-bottom:8px">Nach Thema</h2><div class="badges">' + Object.keys(topics).map(function (t) { return '<span class="badge">' + esc(short(t)) + ": " + topics[t].ok + " von " + topics[t].n + "</span>"; }).join("") + "</div></div>" +
+        '<div class="panel"><h2 style="margin-bottom:8px">Alle Fragen</h2><div class="result-list">' + sorted.map(function (x) {
+          var q = x.q, given = x.a && x.a.given, body = "";
+          if (q.k === "open") {
+            var note = r.mode === "exam" ? given : api.get("note_" + q.id, "");
+            body = (note ? "<p><strong>Deine Stichworte:</strong> " + esc(note) + "</p>" : "") + steps(q) + (x.a && !x.a.skipped ? rates(q, x.a.result) : "");
+          } else {
+            var sol = q.k === "cloze" ? q.a[0] : optionsOf(q)[rightIndex(q)], mine = given === null || given === undefined || given === "" ? "keine Antwort" : q.k === "cloze" ? given : optionsOf(q)[given];
+            body = (x.k !== "ok" ? "<p><strong>Deine Antwort:</strong> " + esc(mine) + "</p>" : "") + "<p><strong>Richtig:</strong> " + esc(sol) + "</p><p>" + esc(q.w) + "</p>";
+          }
+          var word = x.k === "open" ? (x.a ? "Bewerten" : "Offen") : RESULTS[x.k];
+          return '<details data-q="' + q.id + '"' + (opened.indexOf(q.id) !== -1 || (x.k === "open" && x.a) ? " open" : "") + '><summary><span class="mark m-' + x.k + '">' + word + "</span><span>" + esc(q.q) + '</span><span class="small-text">' + esc(short(q.t)) + '</span></summary><div class="answer">' + body + "</div></details>";
+        }).join("") + "</div></div>";
+    }
+    function rateResult(id, result) {
+      S.round.answers[id].result = result;
+      record(id, result);
+      saveRound();
+      renderDash(); renderStage(); renderBuilder(); renderTopics();
+    }
+
+    // Uhr der Prüfungssimulation: läuft nur, wenn die Session wirklich zu sehen ist
+    setInterval(function () {
+      if (!inFocus() || S.round.mode !== "exam" || document.hidden || !document.documentElement.clientHeight) return;
+      S.round.secs++;
+      if (S.round.secs % 5 === 0) saveRound();
+      if ($("timer")) $("timer").textContent = timerText();
+    }, 1000);
+
+    /* ======================= Stoff & Schwächen ======================= */
+    function cellState(qs) {
+      var c = tally(qs);
+      return c.wrong ? ["weak", "✗", "Lücke"] : c.unsure ? ["mid", "~", "unsicher"] : c.ok === c.all ? ["good", "✓", "sicher"] : c.ok ? ["part", "", "angefangen"] : ["new", "", "neu"];
+    }
+    function renderTopics() {
+      var list = LESSONS.map(function (l) { return { l: l, m: mastery(questionsOf(l.id)), c: tally(questionsOf(l.id)) }; });
+      if (S.sort === "weak") {
+        list.sort(function (a, b) { return (b.c.wrong * 2 + b.c.unsure) / b.c.all - (a.c.wrong * 2 + a.c.unsure) / a.c.all || a.m - b.m; });
+      }
+      if (!S.topic && LESSONS.length) S.topic = LESSONS[0].id;
+      var act = document.activeElement, keepTopic = act && $("matrix").contains(act) ? act.dataset.topic : null;
+      $("matrix").innerHTML = '<div class="row spread" style="margin-bottom:10px"><h2>Wo stehst du?</h2><div class="row" role="radiogroup" aria-label="Sortierung">' +
+        picks("sort", [{ v: "chapter", on: S.sort !== "weak", html: "Nach Kapitel" }, { v: "weak", on: S.sort === "weak", html: "Schwächste zuerst" }], "radio") + "</div></div>" +
+        '<div class="mx-row mx-head"><span>Thema</span>' + [1, 2, 3].map(function (n) { return "<span>" + esc(LEVELS[n]) + "</span>"; }).join("") + "<span>Beherrscht</span></div>" +
+        list.map(function (x) {
+          var id = x.l.id, rel = COURSE.relevance[x.l.rel];
+          return '<div class="mx-row"><button type="button" class="mx-topic" data-topic="' + id + '" aria-pressed="' + (S.qbTopic === id) + '"><b>' + esc(short(id)) + "</b><span>" + esc(longName(id)) + "</span>" + (rel ? '<span class="badge r-' + x.l.rel + '">' + esc(rel.label) + "</span>" : "") + "</button>" +
+            [1, 2, 3].map(function (n) {
+              var qs = questionsOf(id).filter(function (q) { return q.l === n; });
+              if (!qs.length) return '<span class="cell none" title="Keine Fragen">–</span>';
+              var st = cellState(qs), ok = tally(qs).ok;
+              return '<button type="button" class="cell s-' + st[0] + '" data-cell="' + id + '" data-level="' + n + '" aria-label="' + esc(short(id) + ", " + LEVELS[n] + ": " + ok + " von " + qs.length + " gewusst, " + st[2]) + '. Diese Fragen üben">' + (st[1] ? "<b>" + st[1] + "</b>" : "") + ok + "/" + qs.length + "</button>";
+            }).join("") + meter(x.m) + "</div>";
+        }).join("") +
+        '<div class="legend" style="margin-top:12px"><span><i class="s-weak"></i>✗ Lücke</span><span><i class="s-mid"></i>~ unsicher</span><span><i class="s-part"></i>angefangen</span><span><i class="s-good"></i>✓ sicher</span><span><i class="s-new"></i>neu</span><span>Ein Klick auf ein Feld startet genau diese Fragen. Ein Klick auf ein Thema filtert die Fragenbox darunter.</span></div>' +
+        '<div class="row spread" style="margin-top:12px"><button type="button" class="sm" data-act="scope">Was kommt in der Klausur dran?</button><button type="button" class="sm ghost" data-act="reset">Abfrage-Fortschritt zurücksetzen</button></div>';
+      renderQuestionBrowser();
+      var el = keepTopic && document.querySelector('#matrix [data-topic="' + keepTopic + '"]');
+      if (el) el.focus({ preventScroll: true });
+    }
+    function renderQuestionBrowser() {
+      var box = $("questionBrowser");
+      if (!box) return;
+      var list = S.qbTopic === "all" ? QUESTIONS : questionsOf(S.qbTopic);
+      if (S.qbIdx >= list.length) S.qbIdx = Math.max(0, list.length - 1);
+      if (S.qbIdx < 0) S.qbIdx = 0;
+      var opts = '<option value="all"' + (S.qbTopic === "all" ? " selected" : "") + ">Alle Themen (" + QUESTIONS.length + ")</option>" +
+        LESSONS.map(function (l) {
+          var cnt = questionsOf(l.id).length;
+          return '<option value="' + esc(l.id) + '"' + (S.qbTopic === l.id ? " selected" : "") + ">" + esc(l.title) + " (" + cnt + ")</option>";
+        }).join("");
+      var head = '<div class="row spread" style="gap:10px"><h2>Fragen durchblättern</h2><div class="row" style="gap:8px"><select class="qb-select" id="qbTopicSelect" aria-label="Thema filtern">' + opts + '</select>' +
+        '<button type="button" class="sm" data-act="qb-toggle-ans">' + (S.qbShowAnswer ? "Lösung ausblenden" : "Lösung zeigen") + "</button></div></div>";
+      if (!list.length) {
+        box.innerHTML = head + '<p class="small-text" style="margin-top:12px">Keine Fragen vorhanden.</p>';
+        return;
+      }
+      var q = list[S.qbIdx], k = S.results[q.id] || "open", lObj = lesson(q.t);
+      var ansHtml = "";
+      if (S.qbShowAnswer) {
+        var inner = "";
+        if (q.k === "mc") {
+          inner = '<ul class="qb-opts">' + q.o.map(function (opt, idx) {
+            return '<li class="' + (idx === q.a ? "is-ok" : "") + '">' + (idx === q.a ? "✓ " : "") + esc(opt) + "</li>";
+          }).join("") + "</ul>";
+        } else if (q.k === "tf") {
+          inner = '<p class="small-text"><strong>Antwort:</strong> ' + (q.a ? "Wahr (Stimmt)" : "Falsch (Stimmt nicht)") + "</p>";
+        } else if (q.k === "cloze") {
+          inner = '<p class="small-text"><strong>Lösung:</strong> ' + esc((q.a || []).join(" / ")) + "</p>";
+        } else if (q.k === "open") {
+          inner = '<ol class="qb-steps">' + (q.s || []).map(function (step) { return "<li>" + esc(step) + "</li>"; }).join("") + "</ol>";
+        }
+        ansHtml = '<div class="qb-ans">' + inner + (q.w ? '<div class="qb-explain">' + esc(q.w) + "</div>" : "") + "</div>";
+      }
+      box.innerHTML = head +
+        '<div class="qb-card"><div class="row spread" style="gap:8px"><div class="row" style="gap:6px"><span class="badge">Frage ' + (S.qbIdx + 1) + " / " + list.length + '</span><span class="badge">' + esc(short(q.t) || lObj.title) + '</span><span class="badge">' + esc(LEVELS[q.l]) + '</span></div>' +
+        '<span class="mark m-' + k + '">' + (RESULTS[k] || "Neu") + "</span></div>" +
+        '<p class="qb-q">' + esc(q.q) + "</p>" + ansHtml + "</div>" +
+        '<div class="row spread" style="margin-top:12px"><div class="row" style="gap:8px">' +
+        '<button type="button" data-act="qb-prev"' + (S.qbIdx === 0 ? " disabled" : "") + ">← Vorherige</button>" +
+        '<button type="button" class="primary" data-act="qb-next"' + (S.qbIdx >= list.length - 1 ? " disabled" : "") + ">Nächste →</button></div>" +
+        (S.qbTopic !== "all" ? '<button type="button" class="sm" data-act="topic-start" data-id="' + esc(S.qbTopic) + '">' + icon("play") + "Thema üben</button>" : "") + "</div>";
+    }
+
+    /* ======================= Ereignisse ======================= */
+    function toggleIn(list, value, on) {
+      return on ? list.concat(value) : list.filter(function (x) { return x !== value; });
+    }
+    function setup() {
+      S.settings = true;
+      show("plan"); renderPlan();
+      $("planExam").focus();
+    }
+    var ACTIONS = {
+      undo: function () { var f = undoFn; undoFn = null; $("snack").hidden = true; if (f) f(); },
+      close: closeSheet,
+      setup: setup, "cta-setup": setup,
+      "cta-resume": function () { show("session"); renderStage(); focusCard(); },
+      "cta-next": function () { var n = nextUnit(); if (n) startUnit(n.unit); },
+      "cta-mixed": function () { startRound(pick(QUESTIONS, 20), { label: "Gemischte Wiederholung" }); },
+      weak: startWeak, due: startDue,
+      quick: function () { startRound(pick(QUESTIONS, 10), { label: "Schnelle Runde" }); },
+      "goto-build": function () { show("build"); renderBuilder(); },
+      "goto-today": function () { show("plan"); S.week = null; renderPlan(); scrollWeeks(); },
+      "week-prev": function () { setWeek(addDays(S.week, -7)); },
+      "week-next": function () { setWeek(addDays(S.week, 7)); },
+      settings: function () { S.settings = !S.settings; api.set("ui_settings", S.settings); renderPlan(); },
+      replan: recalc,
+      unit: function (t) { if (!S.dragged) unitSheet(t.closest(".unit").dataset.key); },
+      "unit-start": function (t) { var u = findUnit(t.dataset.key); closeSheet(); startUnit(u); },
+      "unit-done": function (t) { var u = findUnit(t.dataset.key); closeSheet(); toggleUnit(u.key, !unitDone(u)); },
+      "unit-move": function (t) { closeSheet(); moveUnit(t.dataset.key, t.dataset.to); },
+      "topics-all": function () { setTopics(LESSONS.map(function (l) { return l.id; })); },
+      "topics-none": function () { setTopics([]); },
+      "topics-weak": function () {
+        var ids = LESSONS.filter(function (l) { return questionsOf(l.id).some(isWeak); }).map(function (l) { return l.id; });
+        if (ids.length) setTopics(ids); else snack("Noch keine Schwächen erkannt. Beantworte zuerst ein paar Fragen.");
+      },
+      pause: pause,
+      prev: function () { step(-1); }, next: function () { step(1); }, skip: function () { step(1); },
+      solve: function () { answer($("clozeInput").value, "unsure"); },
+      check: checkCloze, reveal: reveal,
+      submit: function () { closeSheet(); finish(true); },
+      again: function () { var r = S.round; startRound(order(r.ids.map(function (id) { return byId(QUESTIONS, id); })), { mode: r.mode, label: r.label }); },
+      "again-bad": function () {
+        var r = S.round;
+        startRound(order(r.ids.filter(function (id) { var a = r.answers[id]; return a && (a.result === "wrong" || a.result === "unsure"); }).map(function (id) { return byId(QUESTIONS, id); })), { label: "Schwächen wiederholen" });
+      },
+      "topic-start": function (t) { closeSheet(); startTopic(t.dataset.id); },
+      "topic-weak": function (t) { closeSheet(); startRound(order(questionsOf(t.dataset.id).filter(isWeak)), { label: short(t.dataset.id) + ": Schwächen" }); },
+      "topic-open": function (t) { closeSheet(); openLesson(t.dataset.id); },
+      "qb-prev": function () { if (S.qbIdx > 0) { S.qbIdx--; renderQuestionBrowser(); } },
+      "qb-next": function () {
+        var list = S.qbTopic === "all" ? QUESTIONS : questionsOf(S.qbTopic);
+        if (S.qbIdx < list.length - 1) { S.qbIdx++; renderQuestionBrowser(); }
+      },
+      "qb-toggle-ans": function () { S.qbShowAnswer = !S.qbShowAnswer; renderQuestionBrowser(); },
+      scope: function () {
+        openSheet('<div class="row spread"><h2>Klausurrelevanz</h2><button type="button" class="icon-only ghost" data-act="close" aria-label="Schließen">' + icon("x") + "</button></div><p>" + esc(COURSE.examInfo) + "</p>" +
+          Object.keys(COURSE.relevance).map(function (k) {
+            var names = LESSONS.filter(function (l) { return l.rel === k; }).map(function (l) { return short(l.id); });
+            return names.length ? '<div><span class="badge r-' + k + '">' + esc(COURSE.relevance[k].label) + "</span> " + esc(names.join(", ")) + '<p class="small-text">' + esc(COURSE.relevance[k].text) + "</p></div>" : "";
+          }).join("") + '<p class="small-text">' + esc(COURSE.scopeNote) + "</p>");
+      },
+      reset: function () {
+        var before = { r: S.results, h: S.hist, o: S.round };
+        function apply(r, h, o) { S.results = r; S.hist = h; S.round = o; api.set("tr_results", r); api.set("tr_hist", h); saveRound(); renderAll(); }
+        apply({}, {}, null);
+        snack("Alle Abfrage-Ergebnisse gelöscht. Der Lernplan bleibt.", function () { apply(before.r, before.h, before.o); });
+      }
+    };
+
+    document.addEventListener("click", function (e) {
+      if (e.target === $("sheet")) { closeSheet(); return; } // Klick neben den Dialog
+      var t = e.target.closest("button");
+      if (!t || t.disabled) return;
+      var d = t.dataset;
+      if (d.view) { show(d.view); if (d.view === "session") focusCard(); }
+      else if (d.week) setWeek(d.week);
+      else if (d.opt) choose(Number(d.opt));
+      else if (d.rate) { if (S.round.done) rateResult(d.q, d.rate); else answer(null, d.rate); }
+      else if (d.cell) startTopic(d.cell, Number(d.level));
+      else if (d.topic) {
+        S.topic = d.topic;
+        S.qbTopic = (S.qbTopic === d.topic) ? "all" : d.topic;
+        S.qbIdx = 0;
+        renderTopics();
+      }
+      else if (ACTIONS[d.act]) ACTIONS[d.act](t);
+    });
+    document.addEventListener("change", function (e) {
+      var t = e.target, d = t.dataset;
+      if (d.unit) toggleUnit(d.unit, t.checked);
+      else if (d.lesson) { markLesson(d.lesson, t.checked); renderAll(); }
+      else if (t.id === "moveDate") { if (canDrop(t.value)) { closeSheet(); moveUnit(d.key, t.value); } }
+      else if (t.id === "qbTopicSelect") { S.qbTopic = t.value; S.qbIdx = 0; renderTopics(); }
+      else if (t.name === "sort") { S.sort = t.value; api.set("ui_sort", S.sort); renderTopics(); document.querySelector("#matrix [name=sort]:checked").focus(); }
+    });
+    $("planForm").addEventListener("change", recalc);
+    $("planForm").addEventListener("input", function (e) { if (e.target.type === "range") renderPlan(); });
+    $("planForm").addEventListener("submit", function (e) { e.preventDefault(); });
+    $("sheet").addEventListener("close", function () { $("sheet").innerHTML = ""; });
+
+    $("builder").addEventListener("change", function (e) {
+      var t = e.target;
+      if (t.name === "topic") { S.topics = toggleIn(S.topics, t.value, t.checked); api.set("tr_topics", S.topics); }
+      else if (t.name === "level") { S.levels = toggleIn(S.levels, Number(t.value), t.checked); api.set("tr_levels", S.levels); }
+      else if (t.name === "count") { S.count = Number(t.value); api.set("tr_count", S.count); }
+      else if (t.name === "tech") { S.tech = t.value; api.set("tr_tech", S.tech); }
+      else if (t.name === "mode") { S.mode = t.value; api.set("tr_mode", S.mode); }
+      else if (t.id === "shuffleBox") { S.shuffle = t.checked; api.set("tr_shuffle", S.shuffle); }
+      renderLaunch();
+    });
+    $("builder").addEventListener("submit", function (e) { e.preventDefault(); startBuilt(); });
+
+    $("stage").addEventListener("submit", function (e) { e.preventDefault(); checkCloze(); });
+    $("stage").addEventListener("input", function (e) {
+      var exam = S.round && S.round.mode === "exam";
+      if (e.target.id === "openNote") { if (exam) keep(e.target.value.trim() ? e.target.value : ""); else api.set("note_" + current().id, e.target.value); }
+      else if (e.target.id === "clozeInput") { if (exam) keep(e.target.value.trim()); else $("clozeHint").textContent = ""; }
+    });
+
+    $("tabs").addEventListener("keydown", function (e) {
+      var i = VIEWS.indexOf(S.view), to = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? VIEWS.length - 1 : null;
+      if (to === null) return;
+      e.preventDefault();
+      e.stopPropagation();
+      // Eine laufende Session blendet die Tabs aus, deshalb überspringen die Pfeiltasten sie
+      var v = VIEWS[(to + VIEWS.length) % VIEWS.length];
+      if (v === "session" && S.round && !S.round.done) v = VIEWS[(to + (to > i ? 1 : -1) + VIEWS.length) % VIEWS.length];
+      show(v);
+      $("tab-" + v).focus();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (drag && e.key === "Escape") { endDrag(); return; }
+      if (!inFocus() || $("sheet").open || e.altKey || e.metaKey) return;
+      var t = e.target, typing = t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && t.type === "text");
+      var go = e.key === "Enter" || e.key === " ";
+      if (e.repeat && go && !typing) { e.preventDefault(); return; }
+      if (e.key === "Escape") { e.preventDefault(); pause(); return; }
+      if (typing) {
+        if (e.key === "Enter" && e.repeat && t.tagName === "INPUT") e.preventDefault(); // gehaltene Taste nicht doppelt werten
+        if (t.tagName === "TEXTAREA" && e.key === "Enter" && e.ctrlKey) { e.preventDefault(); primary(); }
+        return;
+      }
+      if (e.ctrlKey) return;
+      var q = current();
+      if (/^[1-9]$/.test(e.key)) {
+        var i = Number(e.key) - 1;
+        if (q.k === "open") { if (S.round.mode !== "exam" && S.round.shown[q.id] && i < 3) answer(null, Object.keys(RESULTS)[i]); }
+        else choose(i);
+      } else if (go && !t.closest("button, a, summary")) { e.preventDefault(); primary(); }
+      else if (e.key === "ArrowLeft") step(-1);
+      else if (e.key === "ArrowRight" && S.round.idx < S.round.ids.length - 1) step(1);
+    });
+
+    // Suchtreffer aus dem Hub: passende Ansicht einblenden
+    document.addEventListener("studyhub:hit", function (e) {
+      var v = e.target.closest(".view");
+      if (v && v.hidden) show(v.id.slice(5), true);
+    });
+    // Nach Mitternacht oder nach langer Pause stimmen „Heute“ und „Überfällig“ sonst nicht mehr
+    var shownDay = todayIso();
+    window.addEventListener("focus", function () {
+      if (shownDay === todayIso() || !S.results) return;
+      shownDay = todayIso();
+      if (inFocus()) renderDash(); else { S.week = null; renderAll(); }
+    });
+
+    var SECTIONS = { "sec-plan": "plan", "sec-filter": "build", "sec-abfrage": "session", "sec-auswertung": "topics" };
+    window.addEventListener("message", function (event) {
+      var msg = event.data;
+      if (event.source !== window.parent || !msg || msg.channel !== "studyhub") return;
+      if (msg.type === "progress:state") {
+        hubLessons = {};
+        msg.lessons.forEach(function (l) { hubLessons[l.id] = l; });
+        if (S.results) { renderPlan(); renderDash(); renderTopics(); }
+      } else if (msg.type === "page:goto" && SECTIONS[msg.section] && S.results) {
+        show(SECTIONS[msg.section]);
+      } else if (msg.type === "search:highlight" && msg.query && S.results) {
+        // Kein Treffer in der Oberfläche, aber in einer Frage: das Thema dazu aufschlagen und erneut markieren
+        var text = String(msg.query).trim().toLowerCase();
+        var hit = text && !document.querySelector("mark.studyhub-hit") && QUESTIONS.filter(function (q) { return q.q.toLowerCase().indexOf(text) !== -1; })[0];
+        if (!hit || window.matchMedia("(max-width: 1080px)").matches) return;
+        S.topic = hit.t;
+        renderTopics();
+        window.postMessage(msg, "*");
+      }
+    });
+
+    window.AbfrageTrainer = { buildPlan: buildPlan, questions: QUESTIONS, lessons: LESSONS, state: S }; // für Tests in der Konsole
+
+    api.ready(function () {
+      loadState();
+      S.inputs = inputState();
+      show(S.view, true);
+      renderAll();
+      scrollWeeks();
+      publishPlan();
+      send({ type: "progress:subscribe" });
+      // Hub-Suche: Lektionen und Fragen auffindbar machen, die gerade nicht auf der Seite stehen
+      send({ type: "search:index", text: ["Lernzentrale Abfrage-Trainer Lernplan Planen Abfrage erstellen Prüfungssimulation Stoff & Schwächen Klausurrelevanz", COURSE.name, COURSE.examInfo]
+        .concat(LESSONS.map(function (l) { return l.title; }), QUESTIONS.map(function (q) { return q.q; })).join(" ") });
+    });
+  })();
+  </script>
+</body>
+</html>

@@ -1750,6 +1750,46 @@
         boot();
       }
     })(window);
+
+    /* studyhub:scroll – meldet Scrollstand und Seitenlänge an die Fortschrittsleiste im Hub */
+    (function (global) {
+      "use strict";
+      if (!global.parent || global.parent === global) return;
+      var queued = false;
+      var last = "";
+
+      function report(force) {
+        queued = false;
+        var root = document.scrollingElement || document.documentElement;
+        var vh = root.clientHeight;
+        if (!vh) return;
+        var y = Math.max(0, Math.round(root.scrollTop));
+        var max = Math.max(0, root.scrollHeight - vh);
+        var loaded = document.readyState === "complete";
+        var key = [y, max, vh, loaded].join("|");
+        if (!force && key === last) return;
+        last = key;
+        try {
+          global.parent.postMessage({ channel: "studyhub", type: "scroll:progress", y: y, max: max, vh: vh, loaded: loaded }, "*");
+        } catch (_err) {}
+      }
+
+      function queue() {
+        if (queued) return;
+        queued = true;
+        global.requestAnimationFrame(function () { report(false); });
+      }
+
+      global.addEventListener("scroll", queue, { passive: true });
+      global.addEventListener("resize", queue);
+      global.addEventListener("load", function () { setTimeout(queue, 0); });
+      global.addEventListener("message", function (event) {
+        var msg = event && event.data;
+        if (event.source === global.parent && msg && msg.type === "scroll:request") report(true);
+      });
+      if ("ResizeObserver" in global && document.body) new ResizeObserver(queue).observe(document.body);
+      queue();
+    })(window);
   </script>
 </body>
 </html>
